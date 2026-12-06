@@ -53,7 +53,7 @@ export function createTitle(canvas, src, opts = {}) {
       back = document.createElement('canvas'); back.width = Math.round(W / 4); back.height = Math.round(H / 4); const g = back.getContext('2d');
       const s2 = Math.max(back.width / IW, back.height / 1400); g.filter = 'blur(6px) brightness(.55) saturate(1.2)';
       g.drawImage(img, (back.width - IW * s2) / 2, (back.height - 1400 * s2) / 2, IW * s2, IH * s2);
-    } else OY = (H - IH * S) * .28;                                            // portrait: keep the logo and the plane
+    } else OY = Math.min(0, Math.max((H - IH * S) * .28, 66 - 178 * S));   // keep the logo clear of the top bar on short phones                                            // portrait: keep the logo and the plane
   }
   addEventListener('resize', () => ready && resize());
 
