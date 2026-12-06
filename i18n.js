@@ -44,7 +44,7 @@ const EN = {
   'עברת את קצה הסיפון': 'You overran the end of the deck', 'גלשת מסוף המסלול': 'You overran the end of the runway',
   'גורד שחקים': 'a skyscraper', 'גשר בין המגדלים': 'a skybridge', 'מנוף בנייה': 'a construction crane', 'מגדל הפיקוח': 'the control tower',
   'מגדל באמצע השדרה': 'a tower in the middle of the avenue', 'נושאת המטוסים': 'the aircraft carrier', 'שער סלע': 'a rock arch', 'רכבל': 'a cable car line',
-  'מטען של מנוף': "a crane's load", 'מסוק': 'a helicopter', 'מגדל המחט': 'the needle tower', 'מנוף נמל': 'a port crane', 'ערימת מכולות': 'a container stack',
+  'מטען של מנוף': "a crane's load", 'מסוק': 'a helicopter', 'תחנת רכבת': 'a train station', 'רכבת': 'a train', 'מגדל המחט': 'the needle tower', 'מנוף נמל': 'a port crane', 'ערימת מכולות': 'a container stack',
   'שער אבן': 'a stone gate', 'צריח': 'a minaret', 'צינור הרכבת המגנטית': 'the maglev tube', 'גלגל ענק': 'the Ferris wheel',
   // end screen
   'נחתת!': 'Landed!', 'כל הנוסעים בחוץ בשלום.': 'All passengers are out safely.', 'עברת את כל השלבים. כל הכבוד, קפטן!': 'You beat every level. Well done, Captain!',

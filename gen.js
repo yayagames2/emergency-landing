@@ -6,6 +6,7 @@ import { rng, getMats, FACADE_FLOORS, SUN_DIR } from './city.js';
 import { decorate, poolMaterial } from './street.js';
 import { hasVehicles, makeFleet } from './vehicles.js';
 import { hasLandmarks, placeLandmark } from './landmarks.js';
+import { hasTrain, makeTrain } from './train.js';
 
 export const THEMES = {
   downtown: { name: 'מרכז העסקים', styles: ['glass', 'dark', 'white', 'brick', 'beige'], h: [30, 210], amp: 38, halfW: 35, ground: 0x2c2a2a,
@@ -43,6 +44,26 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   const std = (color, rough = .8, metal = 0) => { const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }); disposables.push(m); return m; };
   const glow = (r, g, b) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) }); disposables.push(m); return m; };
   const solid = (name, x0, y0, z0, x1, y1, z1, inAvenue) => { const b = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)); b.name = name; boxes.push(b); if (inAvenue) avenueBoxes.push(b); return b; };
+  // a train line on a bridge deck: ballast, two rails, portal stations at both ends, and the train itself
+  const trainLine = (xa, xb, y, z, portalH, ground) => {
+    if (!hasTrain()) return;
+    renderer.localClippingEnabled = true;
+    const L = xb - xa, mx = (xa + xb) / 2, rail = std(0x8a9098, .35, .85), bal = std(0x4a4440, .95);
+    add(boxMesh(L, .22, 3.4, mx, y + .11, z, bal), false);
+    for (const s of [-.72, .72]) add(boxMesh(L, .18, .14, mx, y + .31, z + s, rail), false);
+    const pm = std(0x59606a, .7, .2), dark = std(0x111216, .9), lamp = glow(2.4, 1.9, 1.1);
+    for (const sd of [-1, 1]) {
+      const xf = sd < 0 ? xa : xb, xo = xf + sd * 16, cx = (xf + xo) / 2, y0 = ground ? 0 : y - 4, h = y + portalH - y0;
+      add(boxMesh(16, h, 10, cx, y0 + h / 2, z, pm));
+      add(boxMesh(.3, 6.2, 4.4, xf + sd * .05, y + 3.1, z, dark), false);
+      add(boxMesh(.4, .5, 6.5, xf - sd * .1, y + 6.8, z, lamp), false);
+      solid('Station', Math.min(xf, xo), y0, z - 5, Math.max(xf, xo), y + portalH, z + 5, false);
+    }
+    const T = makeTrain(xa, xb, y + .4, z, R); if (!T) return;
+    group.add(T.obj); for (const m of T.mats) disposables.push(m);
+    boxes.push(T.box); avenueBoxes.push(T.box);
+    dyn.push(t => T.at(t));
+  };
   const snow = !!opts.snow;
   const dmy = new THREE.Object3D(), hv = new THREE.Vector3();
 
@@ -131,7 +152,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
     lmZ.push(z);
     if (key === 'Eiffel') { reserved.push([c - 62, c + 62, z - 62, z + 62]); rings.push({ x: c, y: 20, z, special: 1 }); }
     if (key === 'Burj') reserved.push([x - 52, x + 52, z - 52, z + 52]);
-    if (key === 'Bridge') { reserved.push([c - 180, c + 180, z - 16, z + 16]); rings.push({ x: c, y: 22, z, special: 1 }); }
+    if (key === 'Bridge') { reserved.push([c - 196, c + 196, z - 16, z + 16]); rings.push({ x: c, y: 22, z, special: 1 }); trainLine(c - 166, c + 166, 42.1, z + 4.5, 11, true); }
   });
   if (TH.lighthouse && hasLandmarks()) for (const f of [.3, 1.05]) {
     const z = ZEND * f, L = placeLandmark('Lighthouse', TH.sea * (seaEdge + 14), z, 0, group);
@@ -180,7 +201,8 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
     if (type === 'spire') { const x = c + sd * 12; building(x - 10, z - 10, x + 10, z + 10, 200 + R() * 60, 'glass', true, 'Spire'); }
     if (type === 'bridge') { const y = Math.min(TH.ceil - 10, 30 + R() * 50), x0 = c - halfW - 8, x1 = c + halfW + 8;
       add(boxMesh(x1 - x0, 6, 8, (x0 + x1) / 2, y, z, std(0x9aa2aa, .4, .6))); add(boxMesh(x1 - x0, 3, 8.4, (x0 + x1) / 2, y + 1, z, glow(1.4, 1.6, 1.8)), false);
-      solid('Skybridge', x0, y - 3, z - 4, x1, y + 3, z + 4, true); }
+      solid('Skybridge', x0, y - 3, z - 4, x1, y + 3, z + 4, true);
+      trainLine(x0, x1, y + 3, z, 9, false); }
     if (type === 'crane') { const xm = c + sd * (halfW + 20), y = 88 + R() * 12;
       add(boxMesh(3, y + 8, 3, xm, (y + 8) / 2, z, std(0xffb20d, .5, .3))); add(boxMesh(80, 2.5, 2.5, xm - sd * 35, y + 6, z, std(0xffb20d, .5, .3)));
       add(boxMesh(.3, 40, .3, xm - sd * 55, y - 14, z, std(0x333333)));

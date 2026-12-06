@@ -7,7 +7,6 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#121a38">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Rubik:ital,wght@0,400;0,500;0,700;0,800;0,900;1,900&display=swap" rel="stylesheet">
 <style>
@@ -366,6 +365,7 @@ import {setupGraphics,upgradeCity,ATMOS,SUN_DIR} from './city.js';
 import {buildCity,THEMES} from './gen.js';
 import {initVehicles,makeHeli} from './vehicles.js';
 import {initLandmarks,LANDMARK_NAMES} from './landmarks.js';
+import {initTrain} from './train.js';
 import {decorate,setStreetAtmo} from './street.js';
 import {rng} from './city.js';
 import {meta,LIVERIES,ACH,swatch,applyLivery} from './meta.js';
@@ -396,8 +396,8 @@ function resize(){gfx.size();cam.aspect=innerWidth/innerHeight;cam.fov=innerWidt
 addEventListener('resize',resize);resize();
 
 /* ---------- loading ---------- */
-const prog={a:0,b:0,c:0,d:0,e:0,x:0};const TOTAL=533484+1187564+578156+1395312+215068;
-const setProg=()=>{const p=Math.min(1,(prog.a+prog.b+prog.c+prog.d+prog.e)/TOTAL);$('bar').firstElementChild.style.width=(p*100)+'%';};
+const prog={a:0,b:0,c:0,d:0,e:0,f:0,x:0};const TOTAL=533484+1187564+578156+1395312+215068+153868;
+const setProg=()=>{const p=Math.min(1,(prog.a+prog.b+prog.c+prog.d+prog.e+prog.f)/TOTAL);$('bar').firstElementChild.style.width=(p*100)+'%';};
 const loader=new GLTFLoader();
 // models are shipped as base64 text (.glb.txt) and decoded here
 async function load(url,k){
@@ -411,8 +411,9 @@ async function load(url,k){
 }
 let boxes=[];let plane,model,gear,engineL,fireS,PTS=[],GPTS=[];
 
-Promise.all([load('plane_v2.glb.txt','a').catch(()=>load('plane_v1.glb.txt','a')),load('city_sunset_v1.glb.txt','b'),load('vehicles_v1.glb.txt','c').catch(()=>null),load('landmarks_v1.glb.txt','d').catch(()=>null),load('carrier_v1.glb.txt','e').catch(()=>null)]).then(r=>{$('load').textContent='בונה את העיר…';return new Promise(ok=>setTimeout(()=>ok(r),30));}).then(([pg,cg,vg,lg,kg])=>{
+Promise.all([load('plane_v2.glb.txt','a').catch(()=>load('plane_v1.glb.txt','a')),load('city_sunset_v1.glb.txt','b'),load('vehicles_v1.glb.txt','c').catch(()=>null),load('landmarks_v1.glb.txt','d').catch(()=>null),load('carrier_v1.glb.txt','e').catch(()=>null),load('train_v1.glb.txt','f').catch(()=>null)]).then(r=>{$('load').textContent='בונה את העיר…';return new Promise(ok=>setTimeout(()=>ok(r),30));}).then(([pg,cg,vg,lg,kg,tg])=>{
   if(vg)initVehicles(vg.scene);
+  if(tg)initTrain(tg.scene);
   if(lg)initLandmarks(lg.scene);
   if(kg){const c=kg.scene.getObjectByName('Carrier');if(c){c.name='LM_Carrier';initLandmarks(kg.scene);}}
   const city=cg.scene;scene.add(city);city.updateMatrixWorld(true);blenderCity=city;blenderBoxes=boxes;
@@ -1077,7 +1078,7 @@ $('menuB').addEventListener('click',()=>{state='menu';showMain();paintCoins();sn
 
 function placePlane(){plane.position.copy(P.pos);plane.rotation.set(P.pitch,P.yaw,-P.roll,'YXZ');plane.updateMatrixWorld(true);}
 function worldPts(list){model.updateMatrixWorld(true);return list.map(p=>p.clone().applyMatrix4(model.matrixWorld));}
-const HIT={LM_Carrier:'נושאת המטוסים',RockArch:'שער סלע',Cable:'רכבל',Swing:'מטען של מנוף',LM_Eiffel:LANDMARK_NAMES.Eiffel,LM_Burj:LANDMARK_NAMES.Burj,LM_Clock:LANDMARK_NAMES.Clock,LM_Needle:LANDMARK_NAMES.Needle,LM_Bridge:LANDMARK_NAMES.Bridge,LM_Lighthouse:LANDMARK_NAMES.Lighthouse,LM_Balloon:LANDMARK_NAMES.Balloon,Heli:'מסוק',Spire:'מגדל המחט',Gantry:'מנוף נמל',Containers:'ערימת מכולות',Arch:'שער אבן',Minaret:'צריח',Hoop:'טבעת',Tube:'צינור הרכבת המגנטית',Wheel:'גלגל ענק'};
+const HIT={Train:'רכבת',Station:'תחנת רכבת',LM_Carrier:'נושאת המטוסים',RockArch:'שער סלע',Cable:'רכבל',Swing:'מטען של מנוף',LM_Eiffel:LANDMARK_NAMES.Eiffel,LM_Burj:LANDMARK_NAMES.Burj,LM_Clock:LANDMARK_NAMES.Clock,LM_Needle:LANDMARK_NAMES.Needle,LM_Bridge:LANDMARK_NAMES.Bridge,LM_Lighthouse:LANDMARK_NAMES.Lighthouse,LM_Balloon:LANDMARK_NAMES.Balloon,Heli:'מסוק',Spire:'מגדל המחט',Gantry:'מנוף נמל',Containers:'ערימת מכולות',Arch:'שער אבן',Minaret:'צריח',Hoop:'טבעת',Tube:'צינור הרכבת המגנטית',Wheel:'גלגל ענק'};
 const prettyHit=n=>HIT[n]?HIT[n]:/Skybridge/.test(n)?'גשר בין המגדלים':/Crane/.test(n)?'מנוף בנייה':/ControlTower/.test(n)?'מגדל הפיקוח':/ObstacleTower/.test(n)?'מגדל באמצע השדרה':'גורד שחקים';
 
 function crash(reason){if(state!=='fly'&&state!=='roll')return;state='crash';shake=1.4;['emg','emgBtn','chk'].forEach(i=>$(i).classList.add('hide'));P.emg=null;$('gearIcon').classList.add('hide');$('gearB').classList.remove('need');snd.crash();buzz([90,40,160]);
