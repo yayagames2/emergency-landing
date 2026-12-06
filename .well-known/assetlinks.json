@@ -1,0 +1,11 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.yayagames.emergencylanding",
+    "sha256_cert_fingerprints": [
+      "83:76:4E:73:CC:9D:27:ED:00:84:66:B0:75:11:79:23:F0:33:B0:25:B0:77:91:75:6F:D3:AC:68:6F:8A:4D:E1",
+      "A9:51:38:67:D4:71:73:40:F9:96:2B:21:DD:76:57:7F:8E:2D:7E:AA:23:ED:B1:31:2E:E8:B8:35:72:29:9A:E7"
+    ]
+  }
+}]
