@@ -1,0 +1,440 @@
+// Procedural city generator for Emergency Landing.
+// Every city keeps the same flight corridor idea (an avenue running toward -Z that ends at the runway),
+// but the avenue bends, and each theme has its own buildings, landmarks, obstacles and decor.
+import * as THREE from 'three';
+import { rng, getMats, FACADE_FLOORS, SUN_DIR } from './city.js';
+import { decorate, poolMaterial } from './street.js';
+import { hasVehicles, makeFleet } from './vehicles.js';
+import { hasLandmarks, placeLandmark } from './landmarks.js';
+
+export const THEMES = {
+  downtown: { name: 'מרכז העסקים', styles: ['glass', 'dark', 'white', 'brick', 'beige'], h: [30, 210], amp: 38, halfW: 35, ground: 0x2c2a2a,
+    obstacles: ['tower', 'bridge', 'swing', 'crane', 'tower', 'bridge', 'swing'], ceil: 85, lm: ['Eiffel', 'Burj'], balloons: 2, sky: [40, 200], parapet: 0xb6c0c9 },
+  coastal: { name: 'עיר החוף', styles: ['pastel', 'pastel', 'white', 'glass'], h: [14, 120], amp: 48, halfW: 38, ground: 0x6a6a52,
+    sea: 1, palms: true, obstacles: ['bridge', 'tower', 'swing', 'bridge', 'tower'], ceil: 75, lm: ['Bridge'], lighthouse: true, balloons: 5, sky: [15, 90], parapet: 0xf4efe6 },
+  port: { name: 'עיר הנמל', styles: ['concrete', 'brick', 'concrete', 'dark'], h: [14, 95], amp: 26, halfW: 40, ground: 0x3a3a3c,
+    sea: -1, containers: true, obstacles: ['gantry', 'stack', 'swing', 'gantry', 'bridge', 'swing'], ceil: 72, lm: ['Bridge', 'Bridge'], lighthouse: true, sky: [15, 70], parapet: 0x8a8a86 },
+  desert: { name: 'עיר המדבר', styles: ['sand', 'sand', 'white', 'glass'], h: [12, 60], amp: 55, halfW: 42, ground: 0xc8a878,
+    dunes: true, palms: true, spires: true, obstacles: ['spire', 'arch', 'swing', 'arch', 'spire'], ceil: 85, lm: ['Burj', 'Burj'], balloons: 4, sky: [10, 45], parapet: 0xe6d2ae },
+  old: { name: 'העיר העתיקה', styles: ['stone', 'stone', 'beige'], h: [10, 34], amp: 60, halfW: 30, ground: 0x8a7a62,
+    domes: true, obstacles: ['minaret', 'arch', 'minaret', 'arch', 'minaret'], ceil: 60, lm: ['Clock', 'Clock'], balloons: 2, sky: [8, 30], parapet: 0xe9dcc2 },
+  mountain: { name: 'מעבר הרים', styles: ['rock'], h: [50, 190], amp: 70, halfW: 40, ground: 0x4d5c3a,
+    obstacles: ['rockarch', 'cable', 'swing', 'rockarch', 'cable'], ceil: 80, sky: [150, 420], parapet: 0x6a645c, mountains: true, pines: true, noSigns: true, noRoofs: true, balloons: 2 },
+  future: { name: 'העיר העתידנית', styles: ['neon', 'dark', 'glass', 'neon'], h: [60, 260], amp: 40, halfW: 36, ground: 0x1a1a22,
+    crowns: true, obstacles: ['hoop', 'tube', 'hoop', 'swing', 'tube', 'hoop'], ceil: 95, lm: ['Needle', 'Burj', 'Needle'], sky: [60, 260], parapet: 0x2a2a34 }
+};
+
+
+export function buildCity(themeKey, seed, renderer, opts = {}) {
+  const TH = THEMES[themeKey], R = rng(seed), mats = getMats(renderer);
+  // opts.zStart: where the avenue begins (30, or the end of the Blender city when continuing it); opts.len: where it ends
+  const Z0 = opts.zStart ?? 30, ZEND = -(opts.len || 1115), STREETS = [];
+  for (let z = Z0 - 151; z > ZEND + 60; z -= 180) STREETS.push(z);
+  const R0 = ZEND - 135, RTHR = R0 - 15, R1 = R0 - 600, RC = R0 - 300;   // runway after the city
+  const zA = Z0 - 110, zB = ZEND + 5, top = Z0 > 0 ? 400 : Z0, bot = R1 - 500, span = top - bot, mid = (top + bot) / 2;
+  const group = new THREE.Group(); group.name = 'GenCity';
+  const boxes = [], avenueBoxes = [], disposables = [];
+  const sign = R() < .5 ? -1 : 1, k = (R() < .5 ? 1 : 2) + Math.floor(((opts.zStart ?? 30) + (opts.len || 1115)) / 1300), amp = TH.amp * (.7 + R() * .3);
+  // avenue centre line: 0 at the start and at the runway, bends in between
+  const center = z => { const t = (zA - z) / (zA - zB); if (t <= 0 || t >= 1) return 0; const s = Math.sin(Math.PI * t); return sign * amp * s * s * Math.sin(Math.PI * t * k); };
+  const slope = z => (center(z - 1) - center(z + 1)) / 2;   // dx per metre travelled toward -Z
+  const halfW = TH.halfW;
+  const add = (o, cast = true) => { o.castShadow = cast; o.receiveShadow = true; group.add(o); return o; };
+  const std = (color, rough = .8, metal = 0) => { const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }); disposables.push(m); return m; };
+  const glow = (r, g, b) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) }); disposables.push(m); return m; };
+  const solid = (name, x0, y0, z0, x1, y1, z1, inAvenue) => { const b = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)); b.name = name; boxes.push(b); if (inAvenue) avenueBoxes.push(b); return b; };
+  const snow = !!opts.snow;
+  const dmy = new THREE.Object3D(), hv = new THREE.Vector3();
+
+  /* ---------- ground, avenue ribbon, streets ---------- */
+  const gBot = opts.carrier ? ZEND - 40 : bot;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(2600, top - gBot).rotateX(-Math.PI / 2), std(snow ? 0xe8ecf0 : TH.ground, .95));
+  ground.position.set(0, -.03, (top + gBot) / 2); add(ground, false);
+  const ribbon = (offA, offB, y, mat) => {
+    const pos = [], idx = []; let n = 0;
+    for (let z = Z0 + 10; z >= ZEND - 10; z -= 8) { const c = center(z); pos.push(c + offA, y, z, c + offB, y, z); if (n) idx.push(2 * n - 2, 2 * n - 1, 2 * n, 2 * n - 1, 2 * n + 1, 2 * n); n++; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    disposables.push(g); return add(new THREE.Mesh(g, mat), false);
+  };
+  const roadM = opts.wet ? std(0x141518, .16, .4) : std(snow ? 0x6a6e74 : 0x1d1d21, .85), walkM = std(snow ? 0xdfe3e8 : 0x7a7670, .9);
+  ribbon(-halfW, halfW, .03, roadM);
+  ribbon(halfW, halfW + 7, .12, walkM); ribbon(-halfW - 7, -halfW, .12, walkM);
+  for (const z of STREETS) { const st = new THREE.Mesh(new THREE.PlaneGeometry(540, 22).rotateX(-Math.PI / 2), roadM); st.position.set(0, .02, z); add(st, false); }
+  // lane dashes
+  const dashes = [];
+  for (let z = Z0; z > ZEND; z -= 24) for (const off of [-halfW / 2, 0, halfW / 2]) dashes.push([center(z) + off, z, Math.atan(slope(z))]);
+  instanced(new THREE.BoxGeometry(.5, .05, 7), glow(.9, .9, .85), dashes, (a, d) => { d.position.set(a[0], .07, a[1]); d.rotation.set(0, a[2], 0); }, false);
+
+  /* ---------- sea / beach ---------- */
+  let seaEdge = Infinity;   // |x| beyond which the sea starts on the sea side
+  if (TH.sea) {
+    seaEdge = 175;
+    const wm = seaMat();
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(1400, span).rotateX(-Math.PI / 2), wm); water.position.set(TH.sea * (seaEdge + 22 + 700), .08, mid); add(water, false);
+    const beach = new THREE.Mesh(new THREE.PlaneGeometry(26, span).rotateX(-Math.PI / 2), std(snow ? 0xe8ecf0 : TH.containers ? 0x5d5d5f : 0xe3cf9e, .95));
+    beach.position.set(TH.sea * (seaEdge + 9), .1, mid); add(beach, false);
+  }
+
+  function seaMat() {
+    if (opts.seaMat) return opts.seaMat;
+    const wc = document.createElement('canvas'); wc.width = wc.height = 256; { const x = wc.getContext('2d'); x.fillStyle = 'rgb(128,128,255)'; x.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 900; i++) { const px = R() * 256, py = R() * 256, rr = 3 + R() * 14, g = x.createRadialGradient(px - rr * .3, py - rr * .3, 0, px, py, rr);
+        g.addColorStop(0, 'rgba(160,160,255,.5)'); g.addColorStop(1, 'rgba(100,100,255,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(px, py, rr * 1.8, rr * .6, 0, 0, 7); x.fill(); } }
+    const wn = new THREE.CanvasTexture(wc); wn.wrapS = wn.wrapT = THREE.RepeatWrapping; wn.repeat.set(60, 140);
+    const wm = new THREE.MeshStandardMaterial({ color: snow ? 0x405060 : 0x123c58, roughness: .06, metalness: .55, normalMap: wn, normalScale: new THREE.Vector2(.6, .6), envMapIntensity: 1.8 });
+    disposables.push(wn, wm); opts.waterTex = wn; opts.seaMat = wm; return wm;
+  }
+  /* ---------- buildings ---------- */
+  const geo = {}; for (const s of TH.styles) geo[s] = { p: [], n: [], u: [] };
+  const roof = { p: [], n: [], u: [] };
+  const tiersAll = [];
+  const quad = (G, a, b, c, d, nrm, uv) => { // two triangles a b c, a c d
+    for (const [v, t] of [[a, uv[0]], [b, uv[1]], [c, uv[2]], [a, uv[0]], [c, uv[2]], [d, uv[3]]]) { G.p.push(...v); G.n.push(...nrm); G.u.push(...t); }
+  };
+  const boxFaces = (G, x0, y0, z0, x1, y1, z1, du, dv) => {
+    const W = x1 - x0, D = z1 - z0, v0 = 1 - y0 / 8 + dv, v1 = 1 - y1 / 8 + dv;
+    const face = (a, b, nrm, len, uo) => quad(G, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], nrm, [[uo, v0], [uo + len / 8, v0], [uo + len / 8, v1], [uo, v1]]);
+    face([x0, z1], [x1, z1], [0, 0, 1], W, du); face([x1, z1], [x1, z0], [1, 0, 0], D, du + W / 8);
+    face([x1, z0], [x0, z0], [0, 0, -1], W, du + (W + D) / 8); face([x0, z0], [x0, z1], [-1, 0, 0], D, du + (2 * W + D) / 8);
+    quad(roof, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0], [[0, 0], [1, 0], [1, 1], [0, 1]]);
+  };
+  const building = (x0, z0, x1, z1, h, style, inAvenue, name = 'Bld') => {
+    const G = geo[style] || (geo[style] = { p: [], n: [], u: [] });
+    const tiers = h > 70 ? 1 + ((R() * 3) | 0) : R() < .3 ? 2 : 1;
+    let y = 0; const du = R() * 4, dv = Math.floor(R() * FACADE_FLOORS(style)) * 4 / FACADE_FLOORS(style);
+    const list = [];
+    for (let t = 0; t < tiers; t++) {
+      const th = t === tiers - 1 ? h - y : (h - y) * (.45 + R() * .25);
+      boxFaces(G, x0, y, z0, x1, y + th, z1, du, dv);
+      solid(name, x0, y, z0, x1, y + th, z1, inAvenue);
+      list.push({ x0, x1, z0, z1, y1: y + th, style });
+      y += th; const inset = 2.5 + R() * 3;
+      if (x1 - x0 < 2 * inset + 8 || z1 - z0 < 2 * inset + 8) break;
+      x0 += inset; x1 -= inset; z0 += inset; z1 -= inset;
+    }
+    tiersAll.push(list);
+  };
+  const pick = () => TH.styles[(R() * TH.styles.length) | 0];
+  /* ---------- landmarks from Blender: planned first so the buildings make room ---------- */
+  const reserved = [], lmZ = [], dyn = [], rings = [], faces = [];
+  const lms = hasLandmarks() ? (TH.lm || []) : [];
+  lms.forEach((key, i) => {
+    let z = zA - (i + 1) / (lms.length + 1) * (zA - zB);
+    const st = STREETS.find(q => Math.abs(q - z) < 30); if (st !== undefined) z = st - 34;
+    const c = center(z), sd = i % 2 ? 1 : -1;
+    let x = c;
+    if (key === 'Burj') x = c + sd * (halfW + 26);
+    if (key === 'Clock') x = c + sd * 13;
+    if (key === 'Needle') x = c + sd * 9;
+    const L = placeLandmark(key, x, z, 0, group); if (!L) return;
+    for (const b of L.boxes) { boxes.push(b); avenueBoxes.push(b); }
+    lmZ.push(z);
+    if (key === 'Eiffel') { reserved.push([c - 62, c + 62, z - 62, z + 62]); rings.push({ x: c, y: 20, z, special: 1 }); }
+    if (key === 'Burj') reserved.push([x - 52, x + 52, z - 52, z + 52]);
+    if (key === 'Bridge') { reserved.push([c - 180, c + 180, z - 16, z + 16]); rings.push({ x: c, y: 22, z, special: 1 }); }
+  });
+  if (TH.lighthouse && hasLandmarks()) for (const f of [.3, 1.05]) {
+    const z = ZEND * f, L = placeLandmark('Lighthouse', TH.sea * (seaEdge + 14), z, 0, group);
+    if (L) for (const b of L.boxes) boxes.push(b);
+  }
+  const isReserved = (x0, x1, z0, z1) => reserved.some(r => x1 > r[0] - 6 && x0 < r[1] + 6 && z1 > r[2] - 6 && z0 < r[3] + 6);
+  // blocks between streets, both sides of the avenue
+  const edges = [Z0, ...STREETS.flatMap(z => [z + 11, z - 11]), ZEND];
+  for (let b = 0; b < edges.length; b += 2) {
+    const zTop = edges[b], zBot = edges[b + 1];
+    for (const side of [-1, 1]) {
+      let z = zTop - 2 - R() * 4;
+      while (z > zBot + 14) {
+        const d = Math.min(14 + R() * 28, z - zBot - 2), za = z - d, zb = z;
+        let lim = side === 1 ? -Infinity : Infinity;
+        for (let zz = za; zz <= zb; zz += 4) lim = side === 1 ? Math.max(lim, center(zz)) : Math.min(lim, center(zz));
+        let off = halfW + 8 + R() * 3, col = 0;
+        const maxOff = TH.sea === side ? seaEdge - 6 : 262;
+        while (true) {
+          const w = 14 + R() * 30, xi = lim + side * off, xo = lim + side * (off + w);
+          if (Math.abs(xo) > maxOff) break;
+          const near = col === 0 ? 1 : col === 1 ? .75 : .5;
+          let h = TH.h[0] + (TH.h[1] - TH.h[0]) * R() ** 1.4 * near;
+          if (TH.spires && col === 0 && R() < .08) h = 150 + R() * 110;
+          if (isReserved(Math.min(xi, xo), Math.max(xi, xo), za, zb)) { off += w + 6; col++; continue; }
+          if (TH.containers && col > 0 && TH.sea === side && R() < .5) { containerYard(Math.min(xi, xo), za, Math.max(xi, xo), zb); }
+          else { building(Math.min(xi, xo), za, Math.max(xi, xo), zb, h, h > 140 && TH.spires ? 'glass' : pick(), false);
+            if (col === 0 && !TH.noSigns) faces.push({ side, x: side > 0 ? Math.min(xi, xo) : Math.max(xi, xo), z0: za, z1: zb, h }); }
+          off += w + 5 + R() * 8; col++;
+        }
+        z = za - 5 - R() * 7;
+      }
+    }
+  }
+
+  /* ---------- obstacles inside the avenue ---------- */
+  const nOb = Math.max(TH.obstacles.length, Math.round((Z0 - ZEND) / 115));
+  for (let i = 0; i < nOb; i++) {
+    const type = TH.obstacles[i % TH.obstacles.length];
+    let z = zA - 150 - i * (zA - zB - 230) / (nOb - 1) + (R() - .5) * 40;
+    const st = STREETS.find(q => Math.abs(q - z) < 16); if (st !== undefined) z = st - 18;
+    if (lmZ.some(q => Math.abs(q - z) < 70)) continue;
+    const c = center(z), sd = i % 2 ? 1 : -1;
+    if (type === 'swing') swing(z, c, sd);
+    if (type === 'tower') { const x = c + sd * 16; building(x - 11, z - 11, x + 11, z + 11, 140 + R() * 30, TH.styles[0], true, 'ObstacleTower'); }
+    if (type === 'spire') { const x = c + sd * 12; building(x - 10, z - 10, x + 10, z + 10, 200 + R() * 60, 'glass', true, 'Spire'); }
+    if (type === 'bridge') { const y = Math.min(TH.ceil - 10, 30 + R() * 50), x0 = c - halfW - 8, x1 = c + halfW + 8;
+      add(boxMesh(x1 - x0, 6, 8, (x0 + x1) / 2, y, z, std(0x9aa2aa, .4, .6))); add(boxMesh(x1 - x0, 3, 8.4, (x0 + x1) / 2, y + 1, z, glow(1.4, 1.6, 1.8)), false);
+      solid('Skybridge', x0, y - 3, z - 4, x1, y + 3, z + 4, true); }
+    if (type === 'crane') { const xm = c + sd * (halfW + 20), y = 88 + R() * 12;
+      add(boxMesh(3, y + 8, 3, xm, (y + 8) / 2, z, std(0xffb20d, .5, .3))); add(boxMesh(80, 2.5, 2.5, xm - sd * 35, y + 6, z, std(0xffb20d, .5, .3)));
+      add(boxMesh(.3, 40, .3, xm - sd * 55, y - 14, z, std(0x333333)));
+      solid('Crane', xm - 1.5, 0, z - 1.5, xm + 1.5, y + 8, z + 1.5, true); solid('Crane', Math.min(xm, xm - sd * 75), y + 4.7, z - 1.3, Math.max(xm, xm - sd * 75), y + 7.3, z + 1.3, true);
+      solid('Crane', xm - sd * 55 - .4, y - 34, z - .4, xm - sd * 55 + .4, y + 6, z + .4, true); }
+    if (type === 'gantry') { const y = 52 + R() * 18, col = R() < .5 ? 0xd9531e : 0x2f6db5, m = std(col, .5, .4);
+      for (const s2 of [-1, 1]) { const x = c + s2 * (halfW - 5); add(boxMesh(5, y, 5, x, y / 2, z - 7, m)); add(boxMesh(5, y, 5, x, y / 2, z + 7, m)); solid('Gantry', x - 2.5, 0, z - 9.5, x + 2.5, y, z + 9.5, true); }
+      add(boxMesh(2 * halfW + 16, 7, 18, c, y + 3.5, z, m)); add(boxMesh(10, 6, 12, c + sd * 10, y - 3, z, std(0x444448)));
+      solid('Gantry', c - halfW - 8, y - 6, z - 9, c + halfW + 8, y + 7, z + 9, true); }
+    if (type === 'stack') { const x = c + sd * 20; containerYard(x - 8, z - 14, x + 8, z + 14, 6, true); }
+    if (type === 'arch') { const y = 32 + R() * 20, m = std(snow ? 0xf0f0f0 : 0xd9c39a, .9), x0 = c - halfW - 6, x1 = c + halfW + 6;
+      for (const x of [x0, x1]) { add(boxMesh(8, y, 10, x, y / 2, z, m)); }
+      add(boxMesh(x1 - x0 + 8, 9, 10, c, y + 4.5, z, m)); add(boxMesh(x1 - x0 + 12, 2, 12, c, y + 9.5, z, m));
+      solid('Arch', x0 - 4, 0, z - 5, x0 + 4, y, z + 5, true); solid('Arch', x1 - 4, 0, z - 5, x1 + 4, y, z + 5, true); solid('Arch', x0 - 4, y, z - 6, x1 + 4, y + 11, z + 6, true); }
+    if (type === 'minaret') { const x = c + sd * (8 + R() * 12), h = 55 + R() * 25, m = std(0xeee2c8, .8);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, h, 12), m)).position.set(x, h / 2, z);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 1.6, 12), m)).position.set(x, h * .78, z);
+      add(new THREE.Mesh(new THREE.ConeGeometry(3, 9, 12), std(0x2f6f6a, .5, .3))).position.set(x, h + 4.5, z);
+      solid('Minaret', x - 4, 0, z - 4, x + 4, h + 9, z + 4, true); }
+    if (type === 'hoop') { const x = c + sd * 6, y = 45 + R() * 30, W = 46, H = 40, t = 4, m = std(0x15151c, .3, .8), g = glow(.5, 2.6, 3.2);
+      const bars = [[x, y + H / 2, W + t, t], [x, y - H / 2, W + t, t], [x - W / 2, y, t, H], [x + W / 2, y, t, H]];
+      for (const [bx, by, bw, bh] of bars) { add(boxMesh(bw, bh, 4, bx, by, z, m)); add(boxMesh(bw + .2, bh + .2, 1, bx, by, z - 2.2, g), false); solid('Hoop', bx - bw / 2, by - bh / 2, z - 2.5, bx + bw / 2, by + bh / 2, z + 2.5, true); } }
+    if (type === 'rockarch') { const y = 26 + R() * 18, m = std(snow ? 0xe8ecf0 : 0x6f685e, .95), x0 = c - halfW - 8, x1 = c + halfW + 8;
+      for (const x of [x0, x1]) add(boxMesh(16, y + 4, 18, x, (y + 4) / 2, z, m));
+      add(boxMesh(x1 - x0 + 16, 14, 18, c, y + 7, z, m)); add(boxMesh(x1 - x0 - 10, 5, 14, c, y + 15, z, m));
+      solid('RockArch', x0 - 8, 0, z - 9, x0 + 8, y + 4, z + 9, true); solid('RockArch', x1 - 8, 0, z - 9, x1 + 8, y + 4, z + 9, true); solid('RockArch', x0 - 8, y, z - 9, x1 + 8, y + 17.5, z + 9, true); }
+    if (type === 'cable') cableCar(z, c);
+    if (type === 'tube') { const y = Math.min(TH.ceil - 10, 25 + R() * 55), x0 = c - halfW - 30, x1 = c + halfW + 30;
+      add(new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, x1 - x0, 16).rotateZ(Math.PI / 2), std(0xcfd6e0, .15, .9))).position.set(c, y, z);
+      add(boxMesh(x1 - x0, .6, 6.6, c, y + 3.3, z, glow(2.8, .6, 2.2)), false);
+      solid('Tube', x0, y - 3.4, z - 3.4, x1, y + 3.4, z + 3.4, true); }
+  }
+
+  /* ---------- moving obstacles ---------- */
+  function cableCar(z, c) {   // cable car gliding across the valley
+    const span = halfW + 30, y = Math.min(TH.ceil - 12, 38 + R() * 25), pm = std(0x9aa0a6, .4, .7);
+    for (const s2 of [-1, 1]) { add(boxMesh(4, y + 10, 4, c + s2 * span, (y + 10) / 2, z, pm)); solid('Cable', c + s2 * span - 2, 0, z - 2, c + s2 * span + 2, y + 10, z + 2, true); }
+    add(boxMesh(2 * span, .35, .35, c, y + 8, z, std(0x222222))); solid('Cable', c - span, y + 7.6, z - .5, c + span, y + 8.4, z + .5, true);
+    const gm = add(boxMesh(5, 4, 4, 0, 0, z, std([0xd9342c, 0xf2c218, 0x2e86c1][(R() * 3) | 0], .4, .3)));
+    const hang = add(boxMesh(.3, 4, .3, 0, 0, z, std(0x222222)), false), b = solid('Cable', 0, 0, 0, 0, 0, 0, true), w = .16 + R() * .1, ph = R() * 6;
+    dyn.push(t => { const x = c + Math.sin(t * w + ph) * (span - 6); gm.position.set(x, y + 2, z); hang.position.set(x, y + 6, z);
+      b.min.set(x - 2.6, y, z - 2.2); b.max.set(x + 2.6, y + 8.4, z + 2.2); });
+  }
+  function swing(z, c, sd) {   // tower crane swinging a load across the avenue
+    const xm = c + sd * (halfW + 12), top = TH.ceil + 18, ym = std(0xffb20d, .5, .3);
+    add(boxMesh(3, top, 3, xm, top / 2, z, ym)); add(boxMesh(2 * halfW + 30, 2.4, 2.4, c - sd * 3, top - 3, z, ym));
+    solid('Crane', xm - 1.5, 0, z - 1.5, xm + 1.5, top, z + 1.5, true);
+    const load = add(boxMesh(3.2, 3.2, 10, 0, 0, z, std([0xc0392b, 0x2e86c1, 0x27ae60][(R() * 3) | 0], .6, .3)));
+    const cable = add(boxMesh(.25, 1, .25, 0, 0, z, std(0x222222)), false);
+    const b1 = solid('Swing', 0, 0, 0, 0, 0, 0, true), b2 = solid('Swing', 0, 0, 0, 0, 0, 0, true);
+    const ly = 24 + R() * Math.max(8, TH.ceil - 45), A = halfW * .72, w = .55 + R() * .35, ph = R() * 6;
+    dyn.push(t => { const x = c + A * Math.sin(t * w + ph), y = ly + Math.cos(t * w * 2 + ph) * 1.5;
+      load.position.set(x, y, z); load.rotation.z = Math.cos(t * w + ph) * .15;
+      cable.position.set(x, (y + top - 3) / 2, z); cable.scale.y = top - 3 - y;
+      b1.min.set(x - 2.2, y - 2, z - 5.2); b1.max.set(x + 2.2, y + 2, z + 5.2);
+      b2.min.set(x - .4, y, z - .4); b2.max.set(x + .4, top - 3, z + .4); });
+  }
+  if (hasLandmarks()) for (let i = 0; i < (TH.balloons || 0); i++) {   // hot-air balloons drifting over the avenue
+    const z = zA - 100 - R() * (zA - zB - 200), L = placeLandmark('Balloon', 0, z, 0, group); if (!L) break;
+    const b = solid('LM_Balloon', 0, 0, 0, 0, 0, 0, true), y0 = 18 + R() * Math.max(6, TH.ceil - 50), A = halfW * (.5 + R() * .5), w = .12 + R() * .1, ph = R() * 6;
+    const hue = R(); L.obj.children.forEach(m => { if (m.material && /Bal/.test(m.material.name)) { m.material = m.material.clone(); m.material.color.offsetHSL(hue, 0, 0); disposables.push(m.material); } });
+    dyn.push(t => { const x = center(z) + A * Math.sin(t * w + ph), y = y0 + Math.sin(t * .4 + ph) * 4;
+      L.obj.position.set(x, y, z); b.min.set(x - 9, y - 1, z - 9); b.max.set(x + 9, y + 27, z + 9); });
+  }
+  dyn.forEach(f => f(0));
+
+  /* ---------- gold rings along the route ---------- */
+  {
+    const clear = (x, y, z) => !boxes.some(b => x > b.min.x - 8 && x < b.max.x + 8 && y > b.min.y - 8 && y < b.max.y + 8 && z > b.min.z - 8 && z < b.max.z + 8);
+    let off = 0, y = 35;
+    for (let z = zA - 60; z > ZEND + 30; z -= 85) {
+      if (lmZ.some(q => Math.abs(q - z) < 30)) continue;
+      off = Math.max(-.55, Math.min(.55, off + (R() - .5) * .6)); y = Math.max(16, Math.min(TH.ceil - 12, y + (R() - .5) * 30));
+      const c = center(z);
+      const tries = [[off, y], [off, 18], [off, TH.ceil - 14], [0, y], [-off, 22], [off * .3, 40]];
+      for (const [o, yy] of tries) { const x = c + o * halfW; if (clear(x, yy, z)) { rings.push({ x, y: yy, z }); break; } }
+    }
+    rings.forEach(r => { r.yaw = Math.atan(slope(r.z)); });
+  }
+
+  /* ---------- merge building geometry: one draw call per facade style ---------- */
+  const mk = (G, mat) => { if (!G.p.length) return; const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(G.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(G.u, 2));
+    g.computeBoundingSphere(); disposables.push(g); add(new THREE.Mesh(g, mat)); };
+  for (const s in geo) mk(geo[s], mats[s]);
+  mk(roof, std(snow ? 0xf2f4f6 : 0x3a3a40, .95));
+
+  /* ---------- roofs: parapets, units, domes, crowns ---------- */
+  const parapets = [], units = [], domes = [], crowns = [];
+  if (!TH.noRoofs) for (const list of tiersAll) list.forEach((t, i) => {
+    const w = t.x1 - t.x0, d = t.z1 - t.z0, cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, up = list[i + 1];
+    parapets.push([cx, t.y1 + .5, cz, w + .7, 1, d + .7]);
+    if (TH.domes && !up && R() < .3) domes.push([cx, t.y1 + 1, cz, Math.min(w, d) * .32, R()]);
+    else { const n = Math.min(6, Math.max(1, (w * d / 200) | 0)); for (let j = 0; j < n; j++) { const x = t.x0 + 3 + R() * (w - 6), z = t.z0 + 3 + R() * (d - 6);
+      if (up && x > up.x0 - 2 && x < up.x1 + 2 && z > up.z0 - 2 && z < up.z1 + 2) continue; units.push([x, t.y1 + 1, z, 2 + R() * 2.5, 1.2 + R() * 1.4, 2 + R() * 3]); } }
+    if (!up && t.y1 > 110 && (TH.crowns || R() < .5)) crowns.push([cx, t.y1 - 2.2, cz, w + .9, 1.4, d + .9, TH.crowns ? (R() < .5 ? [.4, 2.4, 3.2] : [3, .5, 2.2]) : [3, 2, 1.1]]);
+  });
+  instanced(new THREE.BoxGeometry(1, 1, 1), std(snow ? 0xf4f6f8 : TH.parapet, .6, .2), parapets, (a, d) => { d.position.set(a[0], a[1], a[2]); d.scale.set(a[3], a[4], a[5]); });
+  instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), std(snow ? 0xe6eaee : 0x9da3a8, .5, .6), units, (a, d) => { d.position.set(a[0], a[1], a[2]); d.scale.set(a[3], a[4], a[5]); });
+  if (domes.length) {
+    const dm = instanced(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: .3, metalness: .7 }), domes, (a, d) => { d.position.set(a[0], a[1], a[2]); d.scale.setScalar(a[3]); });
+    domes.forEach((a, i) => dm.setColorAt(i, new THREE.Color(a[4] < .3 ? 0xd9a62a : a[4] < .6 ? 0x2b6fa8 : 0xf1ece2)));
+  }
+  if (crowns.length) { const cm = instanced(new THREE.BoxGeometry(1, 1, 1), glow(1, 1, 1), crowns, (a, d) => { d.position.set(a[0], a[1], a[2]); d.scale.set(a[3], a[4], a[5]); }, false); crowns.forEach((a, i) => cm.setColorAt(i, new THREE.Color(...a[6]))); }
+
+  /* ---------- containers ---------- */
+  function containerYard(x0, z0, x1, z1, maxH = 4, inAvenue = false) {
+    const list = [], cols = [0xc0392b, 0x2e86c1, 0x27ae60, 0xf39c12, 0x8e44ad, 0x7f8c8d, 0xd35400];
+    let top = 0;
+    for (let x = x0 + 2; x < x1 - 3; x += 3.2) for (let z = z0 + 2; z < z1 - 12; z += 13) {
+      const n = 1 + ((R() * maxH) | 0); top = Math.max(top, n * 2.7);
+      for (let j = 0; j < n; j++) list.push([x + 1.3, j * 2.7 + 1.35, z + 6, cols[(R() * cols.length) | 0]]);
+    }
+    if (!list.length) return;
+    const im = instanced(new THREE.BoxGeometry(2.5, 2.6, 12), std(0xffffff, .6, .3), list, (a, d) => { d.position.set(a[0], a[1], a[2]); });
+    list.forEach((a, i) => im.setColorAt(i, new THREE.Color(snow && a[1] > top - 2 ? 0xf2f4f6 : a[3])));
+    solid('Containers', x0, 0, z0, x1, top, z1, inAvenue);
+  }
+  // ships along the port quay
+  if (TH.containers) for (let i = 0, n = Math.round((Z0 - ZEND) / 230); i < n; i++) {
+    const z = Z0 - 130 - i * 230 - R() * 60, x = TH.sea * (seaEdge + 60 + R() * 40), L = 120 + R() * 60, hm = std(R() < .5 ? 0x1f3a5a : 0x7a1f1f, .5, .4);
+    add(boxMesh(22, 14, L, x, 4, z, hm)); add(boxMesh(18, 16, 20, x, 18, z + L / 2 - 14, std(0xf2f2f2, .5)));
+    containerYard(x - 9, z - L / 2 + 6, x + 9, z + L / 2 - 30, 3);
+  }
+
+  /* ---------- palms, dunes, ferris wheel ---------- */
+  if (TH.palms) {
+    const palms = []; for (let z = Z0; z > ZEND; z -= 18) for (const s of [-1, 1]) if (!STREETS.some(q => Math.abs(q - z) < 14)) palms.push([center(z) + s * (halfW + 4), z, 7 + R() * 5, R() * 6]);
+    if (TH.sea) for (let z = Z0; z > ZEND - 200; z -= 22) palms.push([TH.sea * (seaEdge + 4 + R() * 8), z, 8 + R() * 6, R() * 6]);
+    instanced(new THREE.CylinderGeometry(.25, .4, 1, 6).translate(0, .5, 0), std(0x6b4f33, .9), palms, (a, d) => { d.position.set(a[0], 0, a[1]); d.scale.set(1, a[2], 1); d.rotation.set(0, 0, (a[3] - 3) * .03); });
+    const leaf = new THREE.ConeGeometry(3.6, 2.4, 7, 1, true).rotateX(Math.PI);
+    instanced(leaf, std(snow ? 0xdfe8e0 : 0x2f6b2a, .8), palms, (a, d) => { d.position.set(a[0] + (a[3] - 3) * .03 * a[2] * -1, a[2] + .3, a[1]); d.rotation.set(0, a[3], 0); d.scale.set(1, 1, 1); });
+  }
+  if (TH.dunes) { const du = []; for (let i = 0; i < 140; i++) { const s = R() < .5 ? -1 : 1; du.push([s * (280 + R() * 700), top - R() * span, 40 + R() * 90, 8 + R() * 22]); }
+    instanced(new THREE.SphereGeometry(1, 14, 8), std(snow ? 0xeef0f2 : 0xd8b888, .95), du, (a, d) => { d.position.set(a[0], -a[3] * .3, a[1]); d.scale.set(a[2], a[3], a[2] * 1.4); }, false); }
+  if (TH.sea && !TH.containers) { // ferris wheel on the beach
+    const wz = Math.round(ZEND * .6), wx = TH.sea * (seaEdge - 2), wg = new THREE.Group(); wg.position.set(wx, 42, wz);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(36, .8, 8, 48), std(0xf2f2f2, .4, .5)); ring.rotation.y = Math.PI / 2; wg.add(ring);
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, sp = new THREE.Mesh(new THREE.BoxGeometry(.4, 72, .4), std(0xdddddd)); sp.rotation.x = a; sp.rotation.y = Math.PI / 2; wg.add(sp);
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(3, 3, 3), glow(i % 2 ? 2.6 : .5, i % 2 ? .6 : 2.2, i % 2 ? 1.2 : 2.6)); cab.position.set(0, Math.sin(a) * 36, Math.cos(a) * 36); wg.add(cab); }
+    add(wg); add(boxMesh(2, 44, 2, wx, 21, wz - 18, std(0xcccccc))); add(boxMesh(2, 44, 2, wx, 21, wz + 18, std(0xcccccc)));
+    solid('Wheel', wx - 4, 4, wz - 38, wx + 4, 80, wz + 38, false);
+    opts.spin = wg;
+  }
+
+  /* ---------- runway + airport (or an aircraft carrier at sea) ---------- */
+  let rabbit = null, papi = null, rabbitZ = [], papiZ = 0, rwy = { x: 22, z0: R0, z1: R1, thr: RTHR, y: 0 };
+  const PW = new THREE.Color(4, 4, 3.6), PR = new THREE.Color(4, .3, .2);
+  if (opts.carrier) {
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(3200, ZEND - 40 - (bot - 1200)).rotateX(-Math.PI / 2), seaMat()); sea.position.set(0, .05, (ZEND - 40 + bot - 1200) / 2); add(sea, false);
+    const L = hasLandmarks() ? placeLandmark('Carrier', 3, R0 - 150, 0, group) : null;
+    if (L) for (const b of L.boxes) if (b.part !== 'COL_Deck') boxes.push(b);
+    rwy = { x: 24, z0: R0, z1: R0 - 298, thr: R0 - 8, y: 22.5, carrier: true };
+  } else {
+  const rwyM = std(snow ? 0x9aa0a6 : 0x2a2a2e, .85);
+  add(boxMesh(260, .1, 800, 0, -.01, RC, std(snow ? 0xeef1f4 : 0x4f6a35, .95)), false);
+  add(boxMesh(45, .1, 600, 0, .05, RC, rwyM), false);
+  const white = std(snow ? 0xffffff : 0xf2f2f2, .6);
+  for (let z = R0 - 60; z > R1 + 50; z -= 40) add(boxMesh(1, .02, 20, 0, .12, z, white), false);
+  for (const x of [-21, 21]) add(boxMesh(.8, .02, 600, x, .12, RC, white), false);
+  for (const x of [-18, -13.5, -9, -4.5, 4.5, 9, 13.5, 18]) add(boxMesh(2.4, .02, 25, x, .12, RTHR, white), false);
+  const lightsW = [], lightsR = [];
+  for (let z = R0; z >= R1; z -= 30) for (const x of [-24, 24]) lightsW.push([x, .6, z]);
+  for (let z = ZEND + 9; z >= R0 + 18; z -= 18) for (const x of [-6, 0, 6]) lightsR.push([x, 1, z]);
+  instanced(new THREE.SphereGeometry(.6, 8, 6), glow(3, 2.9, 2.5), lightsW, (a, d) => d.position.set(...a), false);
+  instanced(new THREE.SphereGeometry(.7, 8, 6), glow(3.2, .4, .2), lightsR, (a, d) => d.position.set(...a), false);
+  // "rabbit" strobes racing toward the runway along the approach line
+  for (let z = ZEND + 20; z >= R0 + 10; z -= 14) rabbitZ.push(z);
+  rabbit = instanced(new THREE.SphereGeometry(.9, 8, 6), glow(5, 5, 5), rabbitZ, (z, d) => d.position.set(0, 1.6, z), false);
+  // PAPI: four lights beside the touchdown zone, white above the glide path, red below
+  papiZ = RTHR - 110; papi = instanced(new THREE.BoxGeometry(1.4, .9, .6), glow(1, 1, 1), [0, 1, 2, 3], (i, d) => d.position.set(-30 - i * 3, .7, papiZ), false);
+  // runway number and touchdown bars
+  { const nc = document.createElement('canvas'); nc.width = 256; nc.height = 512; const x = nc.getContext('2d');
+    x.fillStyle = '#fff'; x.font = '900 230px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('27', 128, 256);
+    const nt = new THREE.CanvasTexture(nc); nt.anisotropy = 4; disposables.push(nt);
+    const nm = new THREE.MeshStandardMaterial({ map: nt, transparent: true, roughness: .7, color: snow ? 0xdddddd : 0xffffff }); disposables.push(nm);
+    const num = new THREE.Mesh(new THREE.PlaneGeometry(9, 18).rotateX(-Math.PI / 2), nm); num.position.set(0, .13, RTHR - 30); add(num, false);
+    for (const dz of [70, 140, 210]) for (const x2 of [-12, -8, 8, 12]) add(boxMesh(2.2, .02, 18, x2, .12, RTHR - dz, white), false); }
+  add(boxMesh(6, 30, 6, 70, 15, R0 - 200, std(0xd8d8d8, .6))); add(boxMesh(12, 6, 12, 70, 33, R0 - 200, glow(.6, 1.2, 1.5)));
+  solid('ControlTower', 67, 0, R0 - 203, 73, 36, R0 - 197, false);
+  }
+
+  /* ---------- far skyline ---------- */
+  const far = []; for (let i = 0, n = Math.round(span / 9); i < n; i++) { const s = R() < .5 ? -1 : 1; if (TH.sea === s) continue; const x = s * (290 + R() * 650), z = top - 50 - R() * span;
+    far.push([x, z, 18 + R() * 30, TH.sky[0] + R() ** 2 * (TH.sky[1] - TH.sky[0]), 18 + R() * 30]); }
+  if (TH.mountains) {
+    const peaks = []; for (let i = 0; i < 70; i++) { const s2 = R() < .5 ? -1 : 1; peaks.push([s2 * (300 + R() * 700), top - R() * span, 140 + R() * 220, 220 + R() * 420]); }
+    instanced(new THREE.ConeGeometry(1, 1, 7).translate(0, .5, 0), std(0x5a5650, .95), peaks, (a, d) => { d.position.set(a[0], -5, a[1]); d.scale.set(a[2], a[3], a[2] * .9); d.rotation.set(0, a[0], 0); }, false);
+    instanced(new THREE.ConeGeometry(1, 1, 7).translate(0, .5, 0), std(0xf4f6f8, .7), peaks, (a, d) => { d.position.set(a[0], -5 + a[3] * .62, a[1]); d.scale.set(a[2] * .385, a[3] * .385, a[2] * .9 * .385); d.rotation.set(0, a[0], 0); }, false);
+  } else
+  instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), std(0x3a3142, .85, .1), far, (a, d) => { d.position.set(a[0], 0, a[1]); d.scale.set(a[2], a[3], a[4]); }, false);
+  if (TH.pines) {
+    const pines = []; for (let i = 0; i < 1100; i++) { const z = Z0 - R() * (Z0 - ZEND), s2 = R() < .5 ? -1 : 1, x = center(z) + s2 * (halfW + 9 + R() * 240), h = 9 + R() * 9;
+      if (boxes.some(b => x > b.min.x - 3 && x < b.max.x + 3 && z > b.min.z - 3 && z < b.max.z + 3)) continue; pines.push([x, z, h]); }
+    instanced(new THREE.ConeGeometry(1, 1, 7).translate(0, .5, 0), std(snow ? 0xdfe8e4 : 0x1f3d26, .9), pines, (a, d) => { d.position.set(a[0], 1.2, a[1]); d.scale.set(a[2] * .3, a[2], a[2] * .3); }, true);
+  }
+
+  /* ---------- street lamps + traffic following the bend ---------- */
+  const lamps = []; for (let z = Z0 - 15; z > ZEND; z -= 36) { if (STREETS.some(q => Math.abs(z - q) < 14)) continue; lamps.push([center(z) - halfW - 1, z, 1], [center(z) + halfW + 1, z, -1]); }
+  instanced(new THREE.CylinderGeometry(.18, .25, 9, 6).translate(0, 4.5, 0), std(0x2b2b30, .4, .7), lamps, (a, d) => d.position.set(a[0], 0, a[1]), false);
+  instanced(new THREE.BoxGeometry(4.4, .35, .9), glow(3.2, 2.3, 1.3), lamps, (a, d) => d.position.set(a[0] + a[2] * 2.2, 8.9, a[1]), false);
+  const deco = decorate({ group, R, faces, center, halfW, Z0, ZEND, streets: STREETS, trees: !TH.palms && !TH.containers, snow, shafts: opts.shafts });
+  disposables.push(deco);
+  const cars = [], lanes = [-.82, -.6, -.36, .36, .6, .82].map(f => f * halfW);
+  for (const l of lanes) { const n = Math.round((Z0 - ZEND) / 70), v = 12 + R() * 9, gap = (Z0 - ZEND) / n;
+    for (let i = 0; i < n; i++) cars.push({ ax: 'z', l, z: Z0 - (i + R() * .5) * gap, dir: l < 0 ? 1 : -1, v: v * (.95 + R() * .1) }); }
+  for (const zs of STREETS) for (const lo of [-5, 5]) { const v = 11 + R() * 8; for (let i = 0; i < 7; i++) cars.push({ ax: 'x', l: zs + lo, z: -260 + (i + R() * .5) * 75, dir: lo < 0 ? 1 : -1, v }); }
+  const pal = [0xf2f2f2, 0x1d1d22, 0x8a8f96, 0xb3262b, 0x24477a, 0xd9b21d, 0x3e5e46, 0xe8e2d6];
+  const fleet = hasVehicles() ? makeFleet(cars.length, R, i => snow && i % 3 === 0 ? 0xf4f4f4 : pal[i % pal.length]) : null;
+  if (fleet) { group.add(fleet.group); disposables.push(fleet); }
+  const bodies = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 1.45, 4.6).translate(0, .85, 0), std(0xffffff, .3, .6), cars.length);
+  const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(1.7, .3, .12), new THREE.MeshBasicMaterial(), cars.length * 2);
+  cars.forEach((c, i) => { bodies.setColorAt(i, new THREE.Color(snow && R() < .4 ? 0xf4f4f4 : pal[i % pal.length])); heads.setColorAt(2 * i, new THREE.Color(3.5, 3.3, 2.8)); heads.setColorAt(2 * i + 1, new THREE.Color(3.2, .25, .15)); });
+  if (!fleet) group.add(bodies, heads); disposables.push(bodies.geometry, heads.geometry, heads.material);
+  const poolG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); disposables.push(poolG);
+  const carPools = new THREE.InstancedMesh(poolG, poolMaterial(), cars.length); carPools.frustumCulled = false; carPools.renderOrder = 2; group.add(carPools);
+  function update(dt, t, cam, plane) {
+    if (rabbit) { const k = Math.floor(t * 18) % (rabbitZ.length + 6);
+      rabbitZ.forEach((z, i) => { dmy.position.set(0, 1.6, z); dmy.rotation.set(0, 0, 0); dmy.scale.setScalar(i === k ? 1.4 : 0); dmy.updateMatrix(); rabbit.setMatrixAt(i, dmy.matrix); });
+      rabbit.instanceMatrix.needsUpdate = true; }
+    if (plane && papi) { const dist = Math.max(1, plane.z - papiZ), ang = Math.atan2(Math.max(0, plane.y - 2), dist) * 180 / Math.PI;
+      [3.5, 5, 6.5, 8].forEach((th, i) => papi.setColorAt(i, ang > th ? PW : PR)); papi.instanceColor.needsUpdate = true; }
+    for (let i = 0; i < cars.length; i++) {
+      const c = cars[i]; c.z += c.dir * c.v * dt;
+      let x, zz;
+      if (c.ax === 'x') { if (c.z > 270) c.z = -270; if (c.z < -270) c.z = 270; x = c.z; zz = c.l; hv.set(c.dir, 0, 0); }
+      else { if (c.z < ZEND) c.z = Z0; if (c.z > Z0) c.z = ZEND; x = center(c.z) + c.l; zz = c.z; hv.set(-slope(c.z) * c.dir, 0, c.dir).normalize(); }
+      const hidden = (c.ax === 'x' && TH.sea && x * TH.sea > seaEdge - 4) || avenueBoxes.some(b => b.min.y < 3 && x > b.min.x - 3 && x < b.max.x + 3 && zz > b.min.z - 4 && zz < b.max.z + 4);
+      dmy.position.set(x + hv.x * 9, .13, zz + hv.z * 9); dmy.rotation.set(0, Math.atan2(hv.x, hv.z), 0); dmy.scale.set(hidden ? 0 : 6, 1, hidden ? 0 : 14); dmy.updateMatrix(); carPools.setMatrixAt(i, dmy.matrix);
+      if (fleet) { fleet.set(i, x, zz, Math.atan2(hv.x, hv.z), !hidden); continue; }
+      dmy.position.set(x, 0, zz); dmy.rotation.set(0, Math.atan2(hv.x, hv.z), 0); dmy.scale.setScalar(hidden ? 0 : 1); dmy.updateMatrix(); bodies.setMatrixAt(i, dmy.matrix);
+      dmy.position.set(x + hv.x * 2.32, .9, zz + hv.z * 2.32); dmy.updateMatrix(); heads.setMatrixAt(2 * i, dmy.matrix);
+      dmy.position.set(x - hv.x * 2.32, .95, zz - hv.z * 2.32); dmy.updateMatrix(); heads.setMatrixAt(2 * i + 1, dmy.matrix);
+    }
+    carPools.instanceMatrix.needsUpdate = true;
+    deco.update(dt, t, cam, SUN_DIR);
+    if (opts.waterTex) opts.waterTex.offset.set(t * .004, t * .01);
+    if (fleet) fleet.commit(); else bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
+    if (opts.spin) opts.spin.rotation.x = t * .08;
+    for (const f of dyn) f(t);
+  }
+  update(0, 0);
+
+  function boxMesh(w, h, d, x, y, z, m) { const g = new THREE.BoxGeometry(w, h, d); disposables.push(g); const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; }
+  function instanced(g, m, list, set, cast = true) {
+    const im = new THREE.InstancedMesh(g, m, Math.max(1, list.length)); im.count = list.length;
+    list.forEach((a, i) => { dmy.position.set(0, 0, 0); dmy.rotation.set(0, 0, 0); dmy.scale.set(1, 1, 1); set(a, dmy); dmy.updateMatrix(); im.setMatrixAt(i, dmy.matrix); });
+    disposables.push(g, m); im.castShadow = cast; im.receiveShadow = true; group.add(im); return im;
+  }
+
+  return {
+    group, boxes, center, ceil: TH.ceil, name: TH.name, update,
+    rwy, cityEnd: ZEND, rings,
+    dispose() { group.removeFromParent(); for (const d of disposables) d.dispose && d.dispose(); }
+  };
+}

@@ -1,0 +1,173 @@
+// Languages. Hebrew is the source text; every other language is a dictionary of Hebrew phrase → translation.
+// Text on screen, canvas text and the tower voice are translated as they appear, so adding a language = adding a dictionary.
+// Keys ending with "~" may be glued to the next Hebrew word (e.g. "פגעת ב~" + "גורד שחקים").
+const EN = {
+  // ----- menu, title, settings
+  'נחיתת חירום': 'Emergency Landing', 'נחיתת': 'Emergency', 'חירום': 'Landing', 'מנוע 1 בוער': 'Engine 1 on fire',
+  'שחק': 'Play', 'שלבים': 'Levels', 'עיר אקראית': 'Random city', 'משימות': 'Missions', 'האנגר': 'Hangar', 'הישגים': 'Awards',
+  'בחר שלב': 'Choose a level', 'הגדרות': 'Settings', 'סגור': 'Close', 'חזרה': 'Back', 'שוב': 'Again', 'לשלב הבא': 'Next level',
+  'כל השלבים': 'All levels', 'עיר חדשה': 'New city', 'טוען…': 'Loading…', 'טוען את העיר והמטוס…': 'Loading the city and the plane…',
+  'בונה את העיר…': 'Building the city…', 'שגיאה בטעינה': 'Loading error', 'שגיאה בטעינת המודלים:': 'Error loading models:',
+  'צליל: פועל': 'Sound: on', 'צליל: כבוי': 'Sound: off', 'צליל:': 'Sound:', 'צליל': 'Sound', 'פועל': 'on', 'כבוי': 'off', 'מושתק': 'Muted',
+  'קול המגדל: פועל': 'Tower voice: on', 'קול המגדל: כבוי': 'Tower voice: off', 'קול המגדל:': 'Tower voice:',
+  'גרירה למעלה = טיפוס': 'Drag up = climb', 'גרירה למטה = טיפוס': 'Drag down = climb',
+  'יד שמאל': 'Left hand', 'יד ימין': 'Right hand', 'נחיתה': 'Landing', 'במחשב': 'On a computer',
+  'גרירה: ימינה/שמאלה להטיה, למעלה לטפס, למטה לרדת': 'Drag: left/right to bank, up to climb, down to descend',
+  'מצערת למהירות, וכפתור הגלגלים לפני הנחיתה': 'Throttle for speed, and the gear button before landing',
+  'גלגלים למטה, כנפיים ישרות, ירידה רכה – עד 5 מ׳ לשנייה': 'Gear down, wings level, gentle descent – up to 5 m/s',
+  'חיצים, W/S למצערת, G לגלגלים, V לתא הטייס': 'Arrows, W/S throttle, G gear, V cockpit',
+  'שפה': 'Language',
+  // ----- HUD
+  'קצב ירידה': 'Sink rate', 'גובה': 'ALT', 'מהירות': 'Speed', 'ירידה': 'Sink', 'למסלול': 'To runway', 'דלק': 'Fuel', 'רוח': 'Wind', 'רוח צד': 'Crosswind',
+  'מצערת': 'Throttle', 'גלגלים': 'Gear', 'תא טייס': 'Cockpit', 'מבחוץ': 'Outside', 'על המסלול': 'On runway',
+  'גלגלי נחיתה למעלה': 'Landing gear up', 'גלגלי נחיתה למטה': 'Landing gear down', 'גלגלים למטה': 'Gear down',
+  'טבעות': 'Rings', 'טבעת': 'Ring', 'אזהרה': 'Warning',
+  'מ׳/ש׳': 'm/s', 'מ׳': 'm', 'ק״מ': 'km', 'קשר': 'kt', 'שנ׳': 's', 'ימים': 'days', 'יום': 'day', 'שעות': 'hours',
+  'גרור כאן כדי להטות ולטפס': 'Drag here to bank and climb',
+  // warnings
+  'זהירות!': 'Watch out!', 'המנוע הפגוע לא מאפשר לטפס': "The damaged engine can't climb any higher",
+  'מהירות נמוכה – הוסף מצערת!': 'Low speed – add throttle!', 'מהר מדי לנחיתה – הורד מצערת': 'Too fast to land – reduce throttle',
+  'מהיר מדי לנחיתה – הורד מצערת': 'Too fast to land – reduce throttle', 'נגמר הדלק – גלוש למסלול': 'Out of fuel – glide to the runway',
+  'דלק נמוך': 'Low fuel', 'ירידה מהירה מדי!': 'Sinking too fast!',
+  // coach
+  'גרור ימינה ושמאלה בצד שמאל של המסך כדי להטות את המטוס': 'Drag left and right on the left side of the screen to bank the plane',
+  'גרור למעלה כדי לטפס ולמטה כדי לרדת': 'Drag up to climb and down to descend', 'גרור למטה כדי לטפס ולמעלה כדי לרדת': 'Drag down to climb and up to descend',
+  'עוף דרך הטבעות הזהובות – כל טבעת שווה נקודות ודלק': 'Fly through the golden rings – each ring gives points and fuel',
+  'המצערת בצד ימין: למעלה מהר יותר, למטה לאט יותר': 'Throttle on the right: up is faster, down is slower',
+  'המסלול מתקרב! לחץ על אייקון הגלגלים המהבהב והורד מצערת': 'Runway ahead! Tap the blinking gear icon and reduce throttle',
+  'כוון לאורות שליד המסלול: 2 לבנים ו־2 אדומים זו גלישה מושלמת': 'Aim with the lights by the runway: 2 white and 2 red is a perfect glide',
+  // crashes
+  'התרסקות': 'Crash', 'פגעת ב~': 'You hit ', 'סטית רחוק מדי מהנתיב': 'You strayed too far from the route', 'פספסת את המסלול': 'You missed the runway',
+  'התרסקת ברחובות העיר': 'You crashed in the city streets', 'נפלת לים': 'You fell into the sea', 'נחתת מחוץ למסלול': 'You landed off the runway',
+  'נחיתת גחון – שכחת להוריד גלגלים': 'Belly landing – you forgot the landing gear', 'נחיתה קשה מדי': 'Landing too hard',
+  'הכנף נגעה במסלול': 'The wing hit the runway', 'גלשת מצד הסיפון לים': 'You slid off the deck into the sea', 'יצאת מהמסלול לדשא': 'You ran off the runway onto the grass',
+  'עברת את קצה הסיפון': 'You overran the end of the deck', 'גלשת מסוף המסלול': 'You overran the end of the runway',
+  'גורד שחקים': 'a skyscraper', 'גשר בין המגדלים': 'a skybridge', 'מנוף בנייה': 'a construction crane', 'מגדל הפיקוח': 'the control tower',
+  'מגדל באמצע השדרה': 'a tower in the middle of the avenue', 'נושאת המטוסים': 'the aircraft carrier', 'שער סלע': 'a rock arch', 'רכבל': 'a cable car line',
+  'מטען של מנוף': "a crane's load", 'מסוק': 'a helicopter', 'מגדל המחט': 'the needle tower', 'מנוף נמל': 'a port crane', 'ערימת מכולות': 'a container stack',
+  'שער אבן': 'a stone gate', 'צריח': 'a minaret', 'צינור הרכבת המגנטית': 'the maglev tube', 'גלגל ענק': 'the Ferris wheel',
+  // end screen
+  'נחתת!': 'Landed!', 'כל הנוסעים בחוץ בשלום.': 'All passengers are out safely.', 'עברת את כל השלבים. כל הכבוד, קפטן!': 'You beat every level. Well done, Captain!',
+  'קצב ירידה במגע': 'Sink rate at touchdown', 'סטייה מקו האמצע': 'Off the centreline', 'מגע אחרי הסף': 'Touchdown past threshold', 'דלק שנשאר': 'Fuel left',
+  'חירום שטופל': 'Emergencies handled', 'רשימת תיוג': 'Checklist', 'הושלמה (+40)': 'done (+40)', 'לא הושלמה': 'not done', 'זמן טיסה': 'Flight time',
+  'ניקוד': 'Score', 'שיא בשלב': 'Level best', 'מטבעות': 'Coins', 'הישגים חדשים': 'New awards', 'שלב': 'Level', 'עיר': 'City',
+  // levels, cities, atmospheres
+  'מרכז העסקים (Blender)': 'Business District', 'מרכז העסקים': 'Business District', 'עיר החוף': 'Coast City', 'עיר הנמל': 'Port City', 'עיר המדבר': 'Desert City',
+  'העיר העתיקה': 'Old Town', 'מעבר הרים': 'Mountain Pass', 'העיר העתידנית': 'Future City',
+  'שקיעה': 'Sunset', 'זריחה': 'Sunrise', 'צהריים': 'Noon', 'אובך מדברי': 'Desert haze', 'לילה': 'Night', 'סערה': 'Storm', 'סערת לילה': 'Night storm', 'שלג': 'Snow',
+  'מגדל אייפל': 'Iron Lattice Tower', 'מגדל המחט הענק': 'The Giant Needle', 'מגדל השעון': 'Clock Tower', 'מחט החלל': 'Space Needle', 'הגשר התלוי': 'Suspension Bridge',
+  'המגדלור': 'Lighthouse', 'כדור פורח': 'Hot-air balloon', 'נושאת מטוסים': 'Aircraft carrier',
+  'טיסת היכרות': 'First Flight', 'נעול – עבור את השלב הקודם': 'Locked – beat the previous level', 'טרם נחת': 'not landed yet',
+  'המנוע השמאלי בוער ומושך קצת שמאלה. תכיר את השדרה ותנחית.': 'The left engine is burning and pulls a little left. Learn the avenue and land.',
+  'רוח צד': 'Crosswind', 'משבי רוח דוחפים את המטוס הצידה. תתקן כל הזמן.': 'Gusts push the plane sideways. Keep correcting.',
+  'דליפת דלק': 'Fuel leak', 'הדלק נוזל פי שלושה מהר. אין זמן להסס – ישר למסלול.': 'Fuel drains three times faster. No time to waste – straight to the runway.',
+  'ערפל כבד': 'Heavy fog', 'הראות כמה מאות מטרים. תסמוך על המכשירים ועל השדרה.': 'Visibility is a few hundred metres. Trust the instruments and the avenue.',
+  'מסוקים בשדרה': 'Helicopters in the avenue', 'מסוקי חדשות מרחפים בין המגדלים. תעבור ביניהם.': 'News helicopters hover between the towers. Weave between them.',
+  'מאזנת תקועה': 'Stuck aileron', 'המטוס נוטה ימינה מעצמו. צריך להחזיק הגה שמאלה כל הדרך.': 'The plane keeps rolling right. Hold left the whole way.',
+  'כשל הידראולי': 'Hydraulic failure', 'ההגאים איטיים והגלגלים יורדים בכוח הכובד – 5 שניות. תוריד מוקדם.': 'Controls are sluggish and the gear drops by gravity – 5 seconds. Lower it early.',
+  'הכול ביחד': 'Everything at once', 'אש, דליפה, רוח, ערפל ומסוקים. רק טייסים אמיתיים.': 'Fire, leak, wind, fog and helicopters. Real pilots only.',
+  'עמק צר ומתפתל בין צוקים, רכבלים ושערי סלע. רוח הרים חזקה.': 'A narrow winding valley of cliffs, cable cars and rock arches. Strong mountain wind.',
+  'אין מסלול – רק סיפון קצר באמצע הים. גלגלים למטה, מהירות נמוכה, והכבל יעצור אותך.': 'No runway – just a short deck at sea. Gear down, low speed, and the wire will stop you.',
+  // planes, liveries
+  'מטוס נוסעים': 'Airliner', 'סילון פרטי': 'Private jet', 'מטוס מטען ענק': 'Giant cargo plane', 'מאוזן ונוח – מתאים לכל שלב.': 'Balanced and easy – good for every level.',
+  'קטן, זריז ומהיר. הדלק נגמר מהר יותר.': 'Small, nimble and fast. Fuel runs out sooner.', 'ענק וכבד – קשה לתמרן בין המגדלים, אבל מלא דלק.': 'Huge and heavy – hard to steer between towers, but lots of fuel.',
+  'זריזות': 'Agility', 'נבחר': 'Selected', 'בבעלותך': 'Owned', 'מטוסים': 'Planes', 'צבעים': 'Paint',
+  'בחר צבע למטוס. צבעים נעולים נקנים במטבעות שאוספים בטיסות.': 'Pick a paint job. Locked paints are bought with coins collected in flight.',
+  'קלאסי': 'Classic', 'חצות': 'Midnight', 'אוקיינוס': 'Ocean', 'יער': 'Forest', 'אש': 'Fire', 'זהב': 'Gold', 'כרום': 'Chrome',
+  // achievements
+  'הישג חדש': 'New award', 'טבעת ראשונה': 'First ring', 'לעבור דרך טבעת זהב': 'Fly through a golden ring', 'מתחת לקשת': 'Under the arch',
+  'לעבור בטבעת שמתחת לאייפל או לגשר התלוי': 'Fly through the ring under the lattice tower or the suspension bridge', 'אספן': 'Collector',
+  'לאסוף את כל הטבעות בשלב אחד': 'Collect every ring in one level', 'נוצה': 'Feather', 'לנחות בקצב ירידה של פחות מ־1.5 מ׳ לשנייה': 'Land with a sink rate under 1.5 m/s',
+  'על הקו': 'On the line', 'לגעת במסלול פחות ממטר מקו האמצע': 'Touch down less than 1 m from the centreline', 'טייס מושלם': 'Perfect pilot',
+  'לקבל 3 כוכבים בשלב': 'Get 3 stars on a level', 'אמיץ': 'Brave', 'לנחות בסערה': 'Land in a storm', 'ינשוף': 'Night owl', 'לנחות בלילה': 'Land at night',
+  'נווד': 'Nomad', 'לנחות 5 פעמים בעיר אקראית': 'Land 5 times in a random city', 'קפטן': 'Captain', 'לעבור את כל 8 השלבים': 'Beat all 8 levels',
+  'קור רוח': 'Cool head', 'לטפל בתקלת חירום באמצע טיסה': 'Handle an in-flight emergency', 'עשיר': 'Rich', 'לצבור 1,000 מטבעות בסך הכול': 'Earn 1,000 coins in total',
+  // emergencies
+  'אש מנוע 1': 'Engine 1 fire', 'האש במנוע 1 מתקרבת לכנף. משוך את ידית הכיבוי': 'The engine 1 fire is reaching the wing. Pull the extinguisher handle',
+  'מטף': 'Extinguish', 'מנוע 2 מגמגם': 'Engine 2 sputtering', 'המנוע הימני מאבד כוח. החזק את הכפתור כדי להצית אותו מחדש': 'The right engine is losing power. Hold the button to relight it',
+  'הצתה מחדש': 'Relight', 'דליפת דלק פתאומית': 'Sudden fuel leak', 'צינור דלק נקרע. סגור את השסתום בהקשה': 'A fuel line burst. Tap to close the valve',
+  'סגור שסתום': 'Close valve', 'הגלגלים תקועים!': 'Gear is stuck!', 'ההידראוליקה נכשלה. הקש שוב ושוב כדי לשאוב את הגלגלים למטה': 'Hydraulics failed. Tap again and again to pump the gear down',
+  'משאבה ידנית': 'Hand pump', 'פגיעת ציפורים!': 'Bird strike!', 'להקה פגעה במנוע ימין. החזק את הכפתור כדי לאזן את המנוע': 'A flock hit the right engine. Hold the button to balance it',
+  'איזון מנוע': 'Balance engine', 'גזירת רוח!': 'Wind shear!', 'זרם יורד חזק. מצערת מלאה ואף מעט למעלה': 'Strong downdraft. Full throttle and nose slightly up',
+  'האש מתפשטת!': 'The fire is spreading!', 'לפני נחיתה': 'Before landing', 'תקלות': 'failures',
+  // tower radio
+  'מגדל לטיסת חירום: ראינו אש במנוע אחת. טוס לאורך השדרה, המסלול פנוי בשבילך.': 'Tower to emergency flight: we see fire on engine one. Follow the avenue, the runway is clear for you.',
+  'מגדל: נושאת המטוסים מוכנה לקלוט אותך. טוס מעל העיר אל הים.': 'Tower: the carrier is ready for you. Fly over the city out to sea.',
+  'מגדל: בדיקת קשר, שומע אותך.': 'Tower: radio check, reading you.', 'מגדל: אתה מורשה לנחות במסלול 27.': 'Tower: you are cleared to land runway 27.',
+  'מגדל: הסיפון פנוי. גלגלים למטה ותפוס את הכבל.': 'Tower: deck is clear. Gear down and catch the wire.',
+  'מגדל: נחיתה יפה! צוותי החירום בדרך אליך.': 'Tower: nice landing! Emergency crews are on their way.',
+  'מגדל: האש במנוע אחת גדלה! הפעל מטף עכשיו!': 'Tower: the engine one fire is growing! Extinguish it now!', 'מגדל: האש כבויה. מצוין.': 'Tower: fire is out. Excellent.',
+  'מגדל: אנחנו רואים ירידה בכוח של מנוע שתיים.': 'Tower: we see engine two losing power.', 'מגדל: מנוע שתיים חזר. עבודה טובה.': 'Tower: engine two is back. Good job.',
+  'מגדל: מנוע שתיים בחצי כוח. אתה עדיין יכול לנחות.': 'Tower: engine two at half power. You can still land.',
+  'מגדל: אתה מאבד דלק מהר!': 'Tower: you are losing fuel fast!', 'מגדל: הדליפה נעצרה.': 'Tower: the leak has stopped.',
+  'מגדל: הדליפה ממשיכה, תנחית בהקדם.': 'Tower: the leak continues, land as soon as possible.',
+  'מגדל: אנחנו לא רואים את הגלגלים שלך יורדים. נסה משאבה ידנית.': "Tower: we don't see your gear coming down. Try the hand pump.",
+  'מגדל: שלושה ירוקים, הגלגלים נעולים.': 'Tower: three green, gear is locked.', 'מגדל: הגלגלים עדיין לא נעולים!': 'Tower: gear is still not locked!',
+  'מגדל: דיווח על להקת ציפורים בנתיב שלך! היזהר.': 'Tower: birds reported on your path! Careful.', 'מגדל: יפה, המנוע מאוזן.': 'Tower: nice, the engine is balanced.',
+  'מגדל: הכנף ניזוקה, המטוס ימשוך הצידה.': 'Tower: the wing is damaged, the plane will pull sideways.',
+  'מגדל: התראת גזירת רוח בגישה למסלול!': 'Tower: wind shear alert on approach!', 'מגדל: יצאת מזה יפה.': 'Tower: nicely recovered.',
+  'מגדל: איבדת גובה, היזהר.': 'Tower: you lost altitude, careful.', 'מגדל: המנוע הימני חלש, שמור על מהירות.': 'Tower: the right engine is weak, keep your speed up.',
+  'מגדל:': 'Tower:',
+  // career & missions
+  'הקריירה שלי': 'My career', 'רמה': 'Lv', 'צוער': 'Cadet', 'חניך טיסה': 'Flight trainee', 'טייס משנה': 'First officer', 'טייס': 'Pilot', 'קפטן בכיר': 'Senior captain',
+  'מפקד טייסת': 'Squadron leader', 'אגדת שמיים': 'Sky legend', 'הדרגה הבאה:': 'Next rank:', 'ברמה': 'at Lv', 'הגעת לדרגה הגבוהה ביותר': 'You reached the top rank',
+  'יומן טיסות': 'Flight log', 'שיאים בשלבים': 'Level records', 'טיסות': 'Flights', 'נחיתות מוצלחות': 'Successful landings', 'נוסעים שהצלת': 'Passengers saved',
+  'תקלות שטופלו': 'Failures handled', 'הנחיתה הכי רכה': 'Softest landing', 'הכי קרוב לקו האמצע': 'Closest to centreline', 'טבעות שנאספו': 'Rings collected',
+  'ק״מ באוויר': 'km flown', 'שעות טיסה': 'Flight hours', 'כוכבים בשלבים': 'Level stars', 'משימות יומיות': 'Daily missions',
+  'בצע 3 נחיתות': 'Make 3 landings', 'אסוף 12 טבעות': 'Collect 12 rings', 'נחיתה רכה – פחות מ־2 מ׳ לשנייה': 'Soft landing – under 2 m/s',
+  'נחת פחות מ־2 מ׳ מקו האמצע': 'Land within 2 m of the centreline', 'נחת עם יותר מ־40% דלק': 'Land with more than 40% fuel', 'טפל ב־2 תקלות חירום': 'Handle 2 emergencies',
+  'נחת בעיר אקראית': 'Land in a random city', 'קבל 3 כוכבים בשלב': 'Get 3 stars on a level', 'נחת בלילה או בסערה': 'Land at night or in a storm',
+  'השלם את רשימת התיוג ונחת': 'Complete the checklist and land', 'טוס 12 ק״מ בסך הכול': 'Fly 12 km in total', '2 נחיתות ברצף בלי התרסקות': '2 landings in a row without crashing',
+  'הושלמה': 'Done', 'בונוס: כל שלוש המשימות': 'Bonus: all three missions', 'נאסף היום': 'Collected today', 'כולל תוספת רצף של עד 150 מטבעות': 'Plus a streak bonus of up to 150 coins',
+  'משימות חדשות בעוד': 'New missions in', 'השלם את שלוש המשימות כמה ימים ברצף לבונוס שהולך וגדל': 'Finish all three missions several days in a row for a growing bonus',
+  'רצף של': 'Streak:', 'משימה הושלמה': 'Mission complete', 'בונוס יומי': 'Daily bonus', 'כל המשימות הושלמו!': 'All missions done!',
+  'חזור מחר להתחיל רצף': 'Come back tomorrow to start a streak', 'עלית רמה': 'Level up', 'עלית לרמה': 'You reached Lv', 'דרגה חדשה:': 'New rank:',
+  // street signs
+  'קפה ענן': 'CLOUD CAFE', 'פיצה 24': 'PIZZA 24', 'בורגר בר': 'BURGER BAR', 'מוזיקה חיה': 'LIVE MUSIC', 'סושי': 'SUSHI', 'מלון הים': 'SEA HOTEL',
+  'גלידה': 'GELATO', 'שוק לילה': 'NIGHT MARKET', 'ברוכים הבאים': 'WELCOME', 'טיסה בטוחה': 'FLY SAFE',
+  'מדפים': 'Flaps', 'מהירות עד 128 קשר': 'Speed up to 128 kt'
+};
+const DICTS = { en: EN };
+export const LANGS = [['he', 'עברית'], ['en', 'English']];
+
+const saved = (() => { try { return localStorage.getItem('el_lang'); } catch (e) { return null; } })();
+export const LANG = saved && (saved === 'he' || DICTS[saved]) ? saved : /^he|^iw/i.test(navigator.language || 'he') ? 'he' : 'en';
+export function setLang(l) { try { localStorage.setItem('el_lang', l); } catch (e) {} location.reload(); }
+
+const D = DICTS[LANG];
+let RX = null; const cache = new Map();
+if (D) {
+  const keys = Object.keys(D).sort((a, b) => b.length - a.length);
+  const esc = k => k.replace(/~$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  RX = new RegExp(keys.map(k => k.endsWith('~') ? esc(k) : esc(k) + '(?![\\u0590-\\u05FF])').map(k => '(?<![\\u0590-\\u05FF])' + k).join('|'), 'g');
+  for (const k of keys) if (k.endsWith('~')) D[k.slice(0, -1)] = D[k];
+}
+const HEB = /[֐-׿]/;
+export function tr(s) {
+  if (!RX || typeof s !== 'string' || !HEB.test(s)) return s;
+  let r = cache.get(s); if (r !== undefined) return r;
+  r = s.replace(RX, m => D[m] ?? m); if (HEB.test(r)) r = r.replace(RX, m => D[m] ?? m); r = r.replace(/־/g, '-');
+  if (cache.size > 3000) cache.clear(); cache.set(s, r); return r;
+}
+
+if (RX) {
+  document.documentElement.lang = LANG; document.documentElement.dir = 'ltr'; document.title = tr(document.title);
+  const fix = n => {
+    if (n.nodeType === 3) { const v = n.nodeValue; if (HEB.test(v)) { const t = tr(v); if (t !== v) n.nodeValue = t; } return; }
+    if (n.nodeType !== 1) return;
+    for (const a of ['aria-label', 'title', 'placeholder']) { const v = n.getAttribute(a); if (v && HEB.test(v)) n.setAttribute(a, tr(v)); }
+    const w = document.createTreeWalker(n, 5); let x; while ((x = w.nextNode())) { if (x.nodeType === 3) fix(x); else for (const a of ['aria-label', 'title']) { const v = x.getAttribute(a); if (v && HEB.test(v)) x.setAttribute(a, tr(v)); } }
+  };
+  fix(document.body);
+  new MutationObserver(ms => { for (const m of ms) {
+    if (m.type === 'characterData') fix(m.target);
+    else if (m.type === 'attributes') { const v = m.target.getAttribute(m.attributeName); if (v && HEB.test(v)) m.target.setAttribute(m.attributeName, tr(v)); }
+    else m.addedNodes.forEach(fix);
+  } }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['aria-label', 'title'] });
+  // canvas text (cockpit instruments, street signs)
+  if (typeof CanvasRenderingContext2D !== 'undefined') {
+  const P = CanvasRenderingContext2D.prototype, ft = P.fillText, st = P.strokeText;
+  P.fillText = function (t, ...a) { return ft.call(this, tr(String(t)), ...a); };
+  P.strokeText = function (t, ...a) { return st.call(this, tr(String(t)), ...a); };
+  }
+}

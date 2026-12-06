@@ -1,0 +1,19 @@
+{
+  "name": "Emergency Landing",
+  "short_name": "Emergency Landing",
+  "description": "One engine on fire, one runway. Fly between skyscrapers, handle in-flight emergencies and land safely.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#121a38",
+  "theme_color": "#121a38",
+  "categories": ["games"],
+  "lang": "en",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
