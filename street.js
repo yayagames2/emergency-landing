@@ -1,6 +1,7 @@
 // Street life for Emergency Landing: neon signs and billboards, animated LED screens, trees,
 // traffic lights, tiny pedestrians and pools of light under the street lamps at night.
 import * as THREE from 'three';
+import { hasTrees, plantTrees, hasPeople, makeCrowd } from './life.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const SIGNS = [
@@ -104,7 +105,10 @@ export function decorate(o) {
     if (o.streets.some(q => Math.abs(q - z) < 15) || R() < .25) continue;
     trees.push([center(z) + s * (halfW + 4.5), z + (R() - .5) * 4, 3.5 + R() * 2.5, R()]);
   }
-  if (trees.length) {
+  if (trees.length && hasTrees()) {   // Blender trees: mostly round crowns, some tall ones
+    plantTrees(group, 'Round', trees.filter(a => a[3] < .7).map(a => [a[0], a[1], a[2] + 2, a[3] * 9, a[3]]), { snow: o.snow, disposables });
+    plantTrees(group, 'Tall', trees.filter(a => a[3] >= .7).map(a => [a[0], a[1], a[2] + 3.5, a[3] * 9, a[3]]), { snow: o.snow, disposables });
+  } else if (trees.length) {
     const tg = new THREE.CylinderGeometry(.25, .35, 1, 6).translate(0, .5, 0), cg = new THREE.IcosahedronGeometry(1, 1);
     const tm = new THREE.MeshStandardMaterial({ color: 0x4a3626, roughness: .9 }), cm = new THREE.MeshStandardMaterial({ roughness: .85 });
     disposables.push(tg, cg, tm, cm);
@@ -145,8 +149,9 @@ export function decorate(o) {
   /* ---- pedestrians on the sidewalks ---- */
   const people = [];
   for (let z = o.Z0 - 10; z > o.ZEND; z -= 6) for (const s of [-1, 1]) if (R() < .5) people.push({ s, z, off: halfW + 2 + R() * 4, v: (R() < .5 ? -1 : 1) * (1 + R() * .8) });
-  let pIM = null;
-  if (people.length) {
+  let pIM = null, crowd = null;
+  if (people.length && hasPeople()) crowd = makeCrowd(group, people.map(p => ({ side: p.s, z: p.z, off: p.off, v: p.v })), center, { Z0: o.Z0, ZEND: o.ZEND, disposables });
+  else if (people.length) {
     const g = new THREE.CapsuleGeometry(.28, 1.1, 2, 6).translate(0, .85, 0), m = new THREE.MeshStandardMaterial({ roughness: .8 });
     disposables.push(g, m); pIM = new THREE.InstancedMesh(g, m, people.length);
     const pc = [0xc0392b, 0x2e86c1, 0xf1c40f, 0x27ae60, 0xecf0f1, 0x34495e, 0x8e44ad, 0xe67e22];
@@ -182,6 +187,7 @@ export function decorate(o) {
         lamps.forEach((l, i) => lampIM.setColorAt(i, l.k === state ? LC[state] : OFF));
         lampIM.instanceColor.needsUpdate = true; }
     }
+    if (crowd) crowd.update(dt, t, cam);
     if (pIM) { for (let i = 0; i < people.length; i++) { const p = people[i]; p.z += p.v * dt; if (p.z < o.ZEND) p.z = o.Z0; if (p.z > o.Z0) p.z = o.ZEND;
         dmy.position.set(center(p.z) + p.s * p.off, 0, p.z); dmy.rotation.set(0, 0, 0); dmy.scale.set(1, 1 + Math.sin(t * 6 + i) * .04, 1); dmy.updateMatrix(); pIM.setMatrixAt(i, dmy.matrix); }
       pIM.instanceMatrix.needsUpdate = true; }

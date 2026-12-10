@@ -7,6 +7,7 @@ import { decorate, poolMaterial } from './street.js';
 import { hasVehicles, makeFleet } from './vehicles.js';
 import { hasLandmarks, placeLandmark } from './landmarks.js';
 import { hasTrain, makeTrain } from './train.js';
+import { plantTrees } from './life.js';
 
 export const THEMES = {
   downtown: { name: 'מרכז העסקים', styles: ['glass', 'dark', 'white', 'brick', 'beige'], h: [30, 210], amp: 38, halfW: 35, ground: 0x2c2a2a,
@@ -35,11 +36,11 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   const zA = Z0 - 110, zB = ZEND + 5, top = Z0 > 0 ? 400 : Z0, bot = R1 - 500, span = top - bot, mid = (top + bot) / 2;
   const group = new THREE.Group(); group.name = 'GenCity';
   const boxes = [], avenueBoxes = [], disposables = [];
-  const sign = R() < .5 ? -1 : 1, k = (R() < .5 ? 1 : 2) + Math.floor(((opts.zStart ?? 30) + (opts.len || 1115)) / 1300), amp = TH.amp * (.7 + R() * .3);
+  const sign = R() < .5 ? -1 : 1, k = (R() < .5 ? 1 : 2) + Math.floor(((opts.zStart ?? 30) + (opts.len || 1115)) / 1300) + (opts.kAdd || 0), amp = TH.amp * (.7 + R() * .3) * (opts.ampMul || 1);
   // avenue centre line: 0 at the start and at the runway, bends in between
   const center = z => { const t = (zA - z) / (zA - zB); if (t <= 0 || t >= 1) return 0; const s = Math.sin(Math.PI * t); return sign * amp * s * s * Math.sin(Math.PI * t * k); };
   const slope = z => (center(z - 1) - center(z + 1)) / 2;   // dx per metre travelled toward -Z
-  const halfW = TH.halfW;
+  const halfW = opts.halfW || TH.halfW;   // a level can squeeze the avenue (e.g. a narrow mountain valley)
   const add = (o, cast = true) => { o.castShadow = cast; o.receiveShadow = true; group.add(o); return o; };
   const std = (color, rough = .8, metal = 0) => { const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }); disposables.push(m); return m; };
   const glow = (r, g, b) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) }); disposables.push(m); return m; };
@@ -149,6 +150,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
     if (key === 'Needle') x = c + sd * 9;
     const L = placeLandmark(key, x, z, 0, group); if (!L) return;
     for (const b of L.boxes) { boxes.push(b); avenueBoxes.push(b); }
+    if (L.update) dyn.push(L.update);
     lmZ.push(z);
     if (key === 'Eiffel') { reserved.push([c - 62, c + 62, z - 62, z + 62]); rings.push({ x: c, y: 20, z, special: 1 }); }
     if (key === 'Burj') reserved.push([x - 52, x + 52, z - 52, z + 52]);
@@ -189,7 +191,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   }
 
   /* ---------- obstacles inside the avenue ---------- */
-  const nOb = Math.max(TH.obstacles.length, Math.round((Z0 - ZEND) / 115));
+  const nOb = Math.max(TH.obstacles.length, Math.round((Z0 - ZEND) / (opts.obsGap || 115)));   // obsGap: metres between obstacles (difficulty + level)
   for (let i = 0; i < nOb; i++) {
     const type = TH.obstacles[i % TH.obstacles.length];
     let z = zA - 150 - i * (zA - zB - 230) / (nOb - 1) + (R() - .5) * 40;
@@ -295,7 +297,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   if (!TH.noRoofs) for (const list of tiersAll) list.forEach((t, i) => {
     const w = t.x1 - t.x0, d = t.z1 - t.z0, cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, up = list[i + 1];
     parapets.push([cx, t.y1 + .5, cz, w + .7, 1, d + .7]);
-    if (TH.domes && !up && R() < .3) domes.push([cx, t.y1 + 1, cz, Math.min(w, d) * .32, R()]);
+    if (TH.domes && !up && R() < .3) { const r = Math.min(w, d) * .32; domes.push([cx, t.y1 + 1, cz, r, R()]); solid('Dome', cx - r * .72, t.y1, cz - r * .72, cx + r * .72, t.y1 + 1 + r * .78, cz + r * .72, false); }
     else { const n = Math.min(6, Math.max(1, (w * d / 200) | 0)); for (let j = 0; j < n; j++) { const x = t.x0 + 3 + R() * (w - 6), z = t.z0 + 3 + R() * (d - 6);
       if (up && x > up.x0 - 2 && x < up.x1 + 2 && z > up.z0 - 2 && z < up.z1 + 2) continue; units.push([x, t.y1 + 1, z, 2 + R() * 2.5, 1.2 + R() * 1.4, 2 + R() * 3]); } }
     if (!up && t.y1 > 110 && (TH.crowns || R() < .5)) crowns.push([cx, t.y1 - 2.2, cz, w + .9, 1.4, d + .9, TH.crowns ? (R() < .5 ? [.4, 2.4, 3.2] : [3, .5, 2.2]) : [3, 2, 1.1]]);
@@ -332,9 +334,11 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   if (TH.palms) {
     const palms = []; for (let z = Z0; z > ZEND; z -= 18) for (const s of [-1, 1]) if (!STREETS.some(q => Math.abs(q - z) < 14)) palms.push([center(z) + s * (halfW + 4), z, 7 + R() * 5, R() * 6]);
     if (TH.sea) for (let z = Z0; z > ZEND - 200; z -= 22) palms.push([TH.sea * (seaEdge + 4 + R() * 8), z, 8 + R() * 6, R() * 6]);
+    if (!plantTrees(group, 'Palm', palms.map(a => [a[0], a[1], a[2] + 1.5, a[3], (a[3] / 6) % 1]), { snow, disposables })) {
     instanced(new THREE.CylinderGeometry(.25, .4, 1, 6).translate(0, .5, 0), std(0x6b4f33, .9), palms, (a, d) => { d.position.set(a[0], 0, a[1]); d.scale.set(1, a[2], 1); d.rotation.set(0, 0, (a[3] - 3) * .03); });
     const leaf = new THREE.ConeGeometry(3.6, 2.4, 7, 1, true).rotateX(Math.PI);
     instanced(leaf, std(snow ? 0xdfe8e0 : 0x2f6b2a, .8), palms, (a, d) => { d.position.set(a[0] + (a[3] - 3) * .03 * a[2] * -1, a[2] + .3, a[1]); d.rotation.set(0, a[3], 0); d.scale.set(1, 1, 1); });
+    }
   }
   if (TH.dunes) { const du = []; for (let i = 0; i < 140; i++) { const s = R() < .5 ? -1 : 1; du.push([s * (280 + R() * 700), top - R() * span, 40 + R() * 90, 8 + R() * 22]); }
     instanced(new THREE.SphereGeometry(1, 14, 8), std(snow ? 0xeef0f2 : 0xd8b888, .95), du, (a, d) => { d.position.set(a[0], -a[3] * .3, a[1]); d.scale.set(a[2], a[3], a[2] * 1.4); }, false); }
@@ -353,9 +357,36 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   const PW = new THREE.Color(4, 4, 3.6), PR = new THREE.Color(4, .3, .2);
   if (opts.carrier) {
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(3200, ZEND - 40 - (bot - 1200)).rotateX(-Math.PI / 2), seaMat()); sea.position.set(0, .05, (ZEND - 40 + bot - 1200) / 2); add(sea, false);
-    const L = hasLandmarks() ? placeLandmark('Carrier', 3, R0 - 150, 0, group) : null;
+    const SR = opts.seaRun || 0, CR = R0 - SR;   // seaRun: open water between the coast and the carrier
+    const L = hasLandmarks() ? placeLandmark('Carrier', 3, CR - 150, 0, group) : null;
     if (L) for (const b of L.boxes) if (b.part !== 'COL_Deck') boxes.push(b);
-    rwy = { x: 24, z0: R0, z1: R0 - 298, thr: R0 - 8, y: 22.5, carrier: true };
+    rwy = { x: 24, z0: CR, z1: CR - 298, thr: CR - 8, y: 22.5, carrier: true };
+    if (SR > 200) {   // ships and a drilling rig on the way – fly over them or through the gap beside them
+      const hullM = std(0x2b3440, .7, .2), deckM = std(0x8a2f24, .8), boxC = [0xc0392b, 0x2e86c1, 0x27ae60, 0xd68910, 0x7d3c98].map(c => std(c, .7)), whiteM = std(0xe8e8e8, .6), rigM = std(0xc9a227, .55, .5), lampM = glow(3, .5, .3);
+      const n = Math.max(2, Math.round(SR / 260));
+      for (let i = 0; i < n; i++) {
+        const z = ZEND - 120 - (i + .5) * (SR - 120) / n, sd = i % 2 ? 1 : -1;
+        if (i === n - 1 && n > 2) {   // drilling rig: four legs, a deck and a derrick – the gap is under the deck
+          const x0 = sd * 14;
+          for (const dx of [-16, 16]) for (const dz of [-14, 14]) { add(boxMesh(3, 30, 3, x0 + dx, 15, z + dz, rigM)); solid('Rig', x0 + dx - 1.5, 0, z + dz - 1.5, x0 + dx + 1.5, 30, z + dz + 1.5, true); }
+          add(boxMesh(40, 5, 36, x0, 32.5, z, hullM)); solid('Rig', x0 - 20, 30, z - 18, x0 + 20, 35, z + 18, true);
+          add(boxMesh(6, 34, 6, x0 + sd * 10, 52, z, rigM)); solid('Rig', x0 + sd * 10 - 3, 35, z - 3, x0 + sd * 10 + 3, 69, z + 3, true);
+          add(boxMesh(1, 1, 1, x0 + sd * 10, 69.5, z, lampM), false);
+          rings.push({ x: x0, y: 20, z, yaw: 0 });
+          continue;
+        }
+        // cargo ship lying across the route; its open side alternates
+        const L2 = 120, xc = sd * 30, x0 = xc - L2 / 2, x1 = xc + L2 / 2;
+        add(boxMesh(L2, 9, 18, xc, 4.5, z, hullM)); add(boxMesh(L2 - 4, 1, 17, xc, 9.4, z, deckM));
+        solid('Ship', x0, 0, z - 9, x1, 10, z + 9, true);
+        for (let j = 0; j < 7; j++) { const h = 1 + ((R() * 3) | 0); add(boxMesh(12, h * 2.6, 15, x0 + 14 + j * 13.5, 10 + h * 1.3, z, boxC[(R() * 5) | 0])); }
+        solid('Ship', x0 + 7, 10, z - 7.5, x0 + 104, 18, z + 7.5, true);
+        const bx = xc - sd * (L2 / 2 - 8);   // bridge house + mast at the far end
+        add(boxMesh(10, 14, 16, bx, 17, z, whiteM)); add(boxMesh(1, 18, 1, bx, 33, z, whiteM)); add(boxMesh(1.2, 1.2, 1.2, bx, 42.6, z, lampM), false);
+        solid('Ship', bx - 5, 10, z - 8, bx + 5, 24, z + 8, true); solid('Ship', bx - 1, 24, z - 1, bx + 1, 42, z + 1, true);
+        rings.push({ x: -sd * 38, y: 18, z, yaw: 0 });
+      }
+    }
   } else {
   const rwyM = std(snow ? 0x9aa0a6 : 0x2a2a2e, .85);
   add(boxMesh(260, .1, 800, 0, -.01, RC, std(snow ? 0xeef1f4 : 0x4f6a35, .95)), false);
@@ -383,14 +414,14 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
     const num = new THREE.Mesh(new THREE.PlaneGeometry(9, 18).rotateX(-Math.PI / 2), nm); num.position.set(0, .13, RTHR - 30); add(num, false);
     for (const dz of [70, 140, 210]) for (const x2 of [-12, -8, 8, 12]) add(boxMesh(2.2, .02, 18, x2, .12, RTHR - dz, white), false); }
   add(boxMesh(6, 30, 6, 70, 15, R0 - 200, std(0xd8d8d8, .6))); add(boxMesh(12, 6, 12, 70, 33, R0 - 200, glow(.6, 1.2, 1.5)));
-  solid('ControlTower', 67, 0, R0 - 203, 73, 36, R0 - 197, false);
+  solid('ControlTower', 67, 0, R0 - 203, 73, 30, R0 - 197, false); solid('ControlTower', 64, 30, R0 - 206, 76, 36, R0 - 194, false);
   }
 
   /* ---------- far skyline ---------- */
   const far = []; for (let i = 0, n = Math.round(span / 9); i < n; i++) { const s = R() < .5 ? -1 : 1; if (TH.sea === s) continue; const x = s * (290 + R() * 650), z = top - 50 - R() * span;
     far.push([x, z, 18 + R() * 30, TH.sky[0] + R() ** 2 * (TH.sky[1] - TH.sky[0]), 18 + R() * 30]); }
   if (TH.mountains) {
-    const peaks = []; for (let i = 0; i < 70; i++) { const s2 = R() < .5 ? -1 : 1; peaks.push([s2 * (300 + R() * 700), top - R() * span, 140 + R() * 220, 220 + R() * 420]); }
+    const peaks = []; for (let i = 0; i < 70; i++) { const s2 = R() < .5 ? -1 : 1; const r = 140 + R() * 220; peaks.push([s2 * (r + 280 + R() * 560), top - R() * span, r, 220 + R() * 420]); }   // the whole base stays outside the flight corridor
     instanced(new THREE.ConeGeometry(1, 1, 7).translate(0, .5, 0), std(0x5a5650, .95), peaks, (a, d) => { d.position.set(a[0], -5, a[1]); d.scale.set(a[2], a[3], a[2] * .9); d.rotation.set(0, a[0], 0); }, false);
     instanced(new THREE.ConeGeometry(1, 1, 7).translate(0, .5, 0), std(0xf4f6f8, .7), peaks, (a, d) => { d.position.set(a[0], -5 + a[3] * .62, a[1]); d.scale.set(a[2] * .385, a[3] * .385, a[2] * .9 * .385); d.rotation.set(0, a[0], 0); }, false);
   } else
@@ -398,7 +429,8 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   if (TH.pines) {
     const pines = []; for (let i = 0; i < 1100; i++) { const z = Z0 - R() * (Z0 - ZEND), s2 = R() < .5 ? -1 : 1, x = center(z) + s2 * (halfW + 9 + R() * 240), h = 9 + R() * 9;
       if (boxes.some(b => x > b.min.x - 3 && x < b.max.x + 3 && z > b.min.z - 3 && z < b.max.z + 3)) continue; pines.push([x, z, h]); }
-    instanced(new THREE.ConeGeometry(1, 1, 7).translate(0, .5, 0), std(snow ? 0xdfe8e4 : 0x1f3d26, .9), pines, (a, d) => { d.position.set(a[0], 1.2, a[1]); d.scale.set(a[2] * .3, a[2], a[2] * .3); }, true);
+    if (!plantTrees(group, 'Pine', pines.map(a => [a[0], a[1], a[2] * 1.15, a[0] * 7.1 % 6.28, (a[2] * 3.7) % 1]), { snow, disposables }))
+      instanced(new THREE.ConeGeometry(1, 1, 7).translate(0, .5, 0), std(snow ? 0xdfe8e4 : 0x1f3d26, .9), pines, (a, d) => { d.position.set(a[0], 1.2, a[1]); d.scale.set(a[2] * .3, a[2], a[2] * .3); }, true);
   }
 
   /* ---------- street lamps + traffic following the bend ---------- */
