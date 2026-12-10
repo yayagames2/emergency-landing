@@ -78,6 +78,10 @@ html,body{margin:0;height:100%;font-feature-settings:'tnum';overflow:hidden;back
 #hangar,#achs{align-items:flex-end;background:linear-gradient(180deg,#1b153000 0%,#1b153022 40%,#1b1530d8 72%)}
 #hangar .card,#achs .card{max-height:58vh;overflow:auto;background:#1b1530b8;border-radius:22px;padding:14px 16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #ffffff18}
 .card h2{margin:0 0 8px;font:900 26px Rubik,sans-serif;color:var(--amber)}
+#hv{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#0b0f22cc;border:1px solid #ffffff1a;border-radius:16px;padding:8px;margin:6px 0 10px}
+#hvC{flex:1 1 220px;min-width:200px;height:170px;border-radius:12px;background:radial-gradient(ellipse at 50% 60%,#33407a,#0b0f22 75%)}
+.hvI{flex:1 1 150px;display:flex;flex-direction:column;gap:6px;text-align:start}.hvI b{font:900 18px Rubik,sans-serif;color:var(--amber)}.hvI small{opacity:.85;line-height:1.35}#hvB:disabled{opacity:.7}
+.pl.pv{outline:2px solid var(--amber)}
 #planesH{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:8px 0 12px}
 .pl{border:1px solid #ffffff30;border-radius:14px;background:#00000040;color:var(--ink);padding:10px;font:700 15px Rubik,sans-serif;text-align:start;cursor:pointer}
 .pl small{display:block;font-weight:400;opacity:.85;font-size:12px;margin:3px 0}.pl.sel{border-color:#7dffb0;background:#1f7a4a55}.pl.lock{opacity:.6}
@@ -87,6 +91,17 @@ html,body{margin:0;height:100%;font-feature-settings:'tnum';overflow:hidden;back
 .lv .sw{display:flex;gap:5px;justify-content:center;margin:2px 0 6px}.lv .sw i{width:20px;height:20px;border-radius:50%;border:2px solid #ffffff60}
 .lv small{display:block;font-weight:400;opacity:.8}.lv.sel{border-color:#7dffb0;background:#1f7a4a55}.lv.lock{opacity:.55}
 .lv:focus-visible{outline:3px solid #fff}
+#stkHead{margin:4px 0 10px;text-align:start}#stkHead .ch{background:#00000045;border:1px solid #ffc93c55;border-radius:14px;padding:8px 12px}#stkHead .ch b{color:var(--amber)}
+#stkHead .pb{height:8px;border-radius:6px;background:#ffffff1e;overflow:hidden;margin-top:6px}#stkHead .pb i{display:block;height:100%;background:linear-gradient(90deg,#ffc93c,#ff7a3a)}
+#stkGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px;margin:6px 0}
+.stk{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font:700 11px/1.2 Rubik,sans-serif;color:#fff}
+.stk i{display:flex;align-items:center;justify-content:center;width:66px;height:66px;border-radius:50%;font-style:normal;font-size:34px;background:radial-gradient(circle at 35% 30%,#fff7d6,#ffc93c 55%,#e0861c);border:4px solid #fff;box-shadow:0 4px 0 #0005,0 6px 14px #0007;transform:rotate(-6deg)}
+.stk.off i{background:#2a2540;border:3px dashed #ffffff40;box-shadow:none;filter:grayscale(1);opacity:.55;font-size:24px}.stk.off{opacity:.65}
+.stk.lv i{background:radial-gradient(circle at 35% 30%,#e9fbff,#5ac8fa 55%,#1d6fb8)}
+#stkPop{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:40;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;font:900 18px Rubik,sans-serif;color:#fff;text-shadow:0 2px 8px #000}
+#stkPop .stk.big i{width:120px;height:120px;font-size:64px;border-width:6px}#stkPop .stk.big b{font-size:17px;max-width:220px}
+#stkPop.show .stk.big{animation:slap .55s cubic-bezier(.2,1.6,.4,1) both}#stkPop span{background:#1b1530e6;border:2px solid #ffc93c;border-radius:14px;padding:4px 12px;font-size:14px}
+@keyframes slap{0%{transform:scale(2.6) rotate(-28deg);opacity:0}60%{opacity:1}100%{transform:scale(1) rotate(0)}}
 #achList{display:grid;gap:8px;text-align:start;margin:8px 0 12px}
 .ach{display:flex;gap:10px;align-items:center;background:#00000040;border-radius:12px;padding:8px 12px}.ach.off{opacity:.45}.ach b{display:block}.ach .ti{width:28px;height:28px;flex:none}
 #toast{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 58px);left:50%;transform:translate(-50%,-150%);z-index:30;background:#1b1530f0;border:2px solid #ffc93c;border-radius:16px;padding:8px 16px;display:flex;gap:10px;align-items:center;font:700 15px Rubik,sans-serif;transition:transform .45s cubic-bezier(.2,1.4,.4,1),opacity .3s;opacity:0;pointer-events:none;box-shadow:0 10px 30px #0009}
@@ -301,7 +316,7 @@ button.rank{cursor:pointer;text-align:start}button.rank:active{transform:scale(.
 <div id="coach" class="hide"></div>
 <div id="atc" class="hide"><i aria-hidden="true"></i><span></span></div>
 <div id="emg" class="hide" role="alert"><div class="eh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z" fill="#ff4f45"/><path d="M12 10v5M12 18v.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><b></b></div><p></p><ol id="emgList" class="hide"></ol><div class="et"><i id="emgTime"></i></div><div class="eb"><i id="emgBar"></i></div></div>
-<button id="emgBtn" class="hide"></button><div id="emgSeq" class="hide"></div><button id="revB" class="hide" aria-pressed="false">דחף הפוך</button>
+<div id="stkPop" class="hide" aria-live="polite"><div class="stk big"><i></i><b></b></div><span></span></div><button id="emgBtn" class="hide"></button><div id="emgSeq" class="hide"></div><button id="revB" class="hide" aria-pressed="false">דחף הפוך</button>
 <div id="chk" class="hide"><b>לפני נחיתה</b><ul><li>גלגלים למטה</li><li>מדפים</li><li>מהירות עד 128 קשר</li></ul></div>
 <button id="snd" class="hide" aria-pressed="true">צליל</button>
 <div id="ringC" class="hide">טבעות 0/0</div>
@@ -335,7 +350,7 @@ button.rank{cursor:pointer;text-align:start}button.rank:active{transform:scale(.
       <button class="tile" id="rndB"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/><circle cx="16" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="16" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg><span>עיר אקראית</span></button>
       <button class="tile" id="misB"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><path d="M8 12l2.5 2.5L16 9"/></svg><span>משימות</span><i class="bdg hide" id="misBadge"></i></button>
       <button class="tile" id="hangarB"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg><span>האנגר</span></button>
-      <button class="tile" id="achB"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4v1a3 3 0 0 0 3 3M17 5h3v1a3 3 0 0 1-3 3M12 13v4M8 21h8M9 17h6v4H9z"/></svg><span>הישגים</span></button>
+      <button class="tile" id="achB"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4v1a3 3 0 0 0 3 3M17 5h3v1a3 3 0 0 1-3 3M12 13v4M8 21h8M9 17h6v4H9z"/></svg><span>אלבום</span></button>
     </div>
   </div>
   <div id="levelsPane" class="hide">
@@ -352,8 +367,8 @@ button.rank{cursor:pointer;text-align:start}button.rank:active{transform:scale(.
   <button class="btn" id="setClose">סגור</button>
 </div></div>
 
-<div class="ov hide" id="hangar"><div class="card"><h2>האנגר</h2><span class="coins" id="coinTxt2"><svg viewBox="0 0 24 24" aria-hidden="true" class="ci"><circle cx="12" cy="12" r="10" fill="#ffc93c" stroke="#b07a10" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#b07a10" stroke-width="1.6"/></svg><span>0</span></span><p class="small">בחר צבע למטוס. צבעים נעולים נקנים במטבעות שאוספים בטיסות.</p><h2 style="font-size:20px;margin-top:6px">מטוסים</h2><div id="planesH"></div><h2 style="font-size:20px">צבעים</h2><div id="livs"></div><button class="btn alt" id="hangBack">חזרה</button></div></div>
-<div class="ov hide" id="achs"><div class="card"><h2>הישגים</h2><div id="achList"></div><button class="btn alt" id="achBack">חזרה</button></div></div>
+<div class="ov hide" id="hangar"><div class="card"><h2>האנגר</h2><span class="coins" id="coinTxt2"><svg viewBox="0 0 24 24" aria-hidden="true" class="ci"><circle cx="12" cy="12" r="10" fill="#ffc93c" stroke="#b07a10" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#b07a10" stroke-width="1.6"/></svg><span>0</span></span><p class="small">בחר צבע למטוס. צבעים נעולים נקנים במטבעות שאוספים בטיסות.</p><h2 style="font-size:20px;margin-top:6px">מטוסים</h2><div id="hv"><canvas id="hvC" aria-label="תצוגת המטוס"></canvas><div class="hvI"><b id="hvN"></b><small id="hvD"></small><button class="btn" id="hvB"></button></div></div><div id="planesH"></div><h2 style="font-size:20px">צבעים</h2><div id="livs"></div><button class="btn alt" id="hangBack">חזרה</button></div></div>
+<div class="ov hide" id="achs"><div class="card"><h2>אלבום המדבקות</h2><div id="stkHead"></div><div id="stkGrid"></div><h2 style="font-size:20px;margin-top:10px">הישגים</h2><div id="achList"></div><button class="btn alt" id="achBack">חזרה</button></div></div>
 <div class="ov hide" id="career"><div class="card"><h2>הקריירה שלי</h2><div id="crBody"></div><button class="btn alt" id="crBack">חזרה</button></div></div>
 <div class="ov hide" id="missions"><div class="card"><h2>משימות יומיות</h2><div id="msBody"></div><button class="btn alt" id="msBack">חזרה</button></div></div>
 <div id="toast"></div>
@@ -502,7 +517,7 @@ function animatePlane(dt,t){
   PP.beacons.forEach((o,i)=>o.visible=((t+i*.5)%1)<.14);
   const lights=P.gearT>.5;PP.landing.forEach(o=>o.visible=lights);
   {const dark=Math.min(1,Math.max(0,(gfx.atmo.win||0)-.6)/1.4),fog=scene.fog&&scene.fog.far<900?.5:0,k=Math.max(dark,fog);
-   for(const h of PP.halos||[]){const sz=(1.2+k*4.5)*h.userData.size;h.scale.setScalar(sz*h.userData.inv*.6);h.material.opacity=.35+.65*k;}}
+   for(const h of PP.halos||[]){const sz=(.9+k*2.1)*h.userData.size;h.scale.setScalar(sz*h.userData.inv*.6);h.material.opacity=.35+.65*k;}}
   if(landingSpot)landingSpot.intensity=lights&&!P.wreck?(gfx.atmo.win>=1.5?4:1.5):0;
 }
 /* ---------- fire + smoke ---------- */
@@ -520,7 +535,10 @@ function buildFire(){if(!fireS)fireS=new THREE.Sprite(new THREE.SpriteMaterial({
 const PLANES=[
  {id:'liner',name:'מטוס נוסעים',file:'plane_v2.glb.txt',price:0,turn:1,speed:1,fuel:1,resp:1,cock:[0,1.55,-8.9],d:'מאוזן ונוח – מתאים לכל שלב.'},
  {id:'jet',name:'סילון פרטי',file:'plane_jet.glb.txt',price:600,turn:1.3,speed:1.12,fuel:.8,resp:1.25,cock:[0,1.05,-6.3],d:'קטן, זריז ומהיר. הדלק נגמר מהר יותר.'},
- {id:'cargo',name:'מטוס מטען ענק',file:'plane_cargo.glb.txt',price:900,turn:.75,speed:.92,fuel:1.45,resp:.8,cock:[0,2.5,-10.4],d:'ענק וכבד – קשה לתמרן בין המגדלים, אבל מלא דלק.'}];
+ {id:'cargo',name:'מטוס מטען ענק',file:'plane_cargo.glb.txt',price:900,turn:.75,speed:.92,fuel:1.45,resp:.8,cock:[0,2.5,-10.4],d:'ענק וכבד – קשה לתמרן בין המגדלים, אבל מלא דלק.'},
+ {id:'turbo',name:'טורבו-פרופ אזורי',file:'plane_turbo.glb.txt',price:450,turn:1.2,speed:.88,fuel:1.2,resp:1.1,cock:[0,1.45,-5.9],d:'כנף גבוהה ויציבה. איטי ונוח לנחיתה – מעולה להתחלה.'},
+ {id:'jumbo',name:'ג׳מבו דו-קומתי',file:'plane_jumbo.glb.txt',price:1400,turn:.68,speed:1,fuel:1.7,resp:.72,cock:[0,2.2,-12.6],d:'ענק עם ארבעה מנועים וקומה עליונה. כבד מאוד, אבל הדלק כמעט לא נגמר.'},
+ {id:'racer',name:'סילון ספורט',file:'plane_racer.glb.txt',price:1800,turn:1.5,speed:1.22,fuel:.75,resp:1.35,cock:[0,1.15,-4.6],d:'הכי מהיר וזריז בהאנגר – כנפיים משוכות ומנועים מאחור. דורש ידיים מהירות.'}];
 const planeCache={};let CUR=PLANES[0],GEAR_Y=3.2*S;
 function mountPlane(id){
   CUR=PLANES.find(p=>p.id===id)||PLANES[0];
@@ -773,8 +791,13 @@ const LEVELS=[
  {name:'כשל הידראולי',desc:'ההגאים איטיים ומגיבים באיחור, והגלגלים יורדים רק במשאבה ידנית. שלג, רוח צד ומנוע מגמגם.',resp:.38,lag:.45,gearSlow:true,wind:2,gust:3.5,turb:2.2,fog:[90,650],helis:3,city:'downtown',atmo:'snow',events:['sputter','gearjam']},
  {name:'הכול ביחד',desc:'כל התקלות בטיסה אחת: ציפורים, אש, דליפה, מנוע מגמגם, גזירת רוח וגלגלים תקועים – בשדרה צפופה בסערת לילה.',leak:2.6,wind:3,gust:6.5,turb:3,thermal:.8,fog:[70,520],helis:5,fuel:75,pull:.06,bias:.05,biasGrow:.8,obsGap:82,city:'downtown',atmo:'nightstorm',events:['bird','fire','leak','sputter','shear','gearjam']},
  {name:'נושאת מטוסים',desc:'אחרי העיר – קילומטר של ים פתוח עם ספינות משא ואסדת קידוח בדרך, אובך ורוחות ים. בסוף: סיפון קצר, גלגלים למטה, מהירות נמוכה והכבל יעצור אותך.',city:'coastal',atmo:'sunset',carrier:true,seaRun:1100,helis:2,wind:2.5,gust:4.5,turb:2.4,fuel:72,fog:[180,1200],events:['bird','sputter','shear']},
- {name:'מעבר הרים',desc:'עמק צר ומתפתל בין צוקים, רכבלים ושערי סלע. גלי הרים מורידים ומרימים את המטוס, וגזירת רוח באמצע העמק.',city:'mountain',atmo:'snow',halfW:30,ampMul:1.3,kAdd:1,obsGap:80,wind:2.6,gust:5,turb:3,thermal:1.8,midShear:true,helis:1,events:['bird','shear','gearjam']}
-].map((l,i)=>({...BASE,seed:1000+i*37,len:[2300,2200,2400,2600,2600,2800,3000,3400,2400,3000][i],...l}));
+ {name:'מעבר הרים',desc:'עמק צר ומתפתל בין צוקים, רכבלים ושערי סלע. גלי הרים מורידים ומרימים את המטוס, וגזירת רוח באמצע העמק.',city:'mountain',atmo:'snow',halfW:30,ampMul:1.3,kAdd:1,obsGap:80,wind:2.6,gust:5,turb:3,thermal:1.8,midShear:true,helis:1,events:['bird','shear','gearjam']},
+ {name:'אגם העיר',desc:'השדרה הופכת לאגם רחב. סירות מפרש עם תרנים גבוהים, גשרונים נמוכים להולכי רגל ומזרקות ענק באמצע המים. שחפים מעל האגם.',city:'lake',atmo:'sunset',wind:1.5,gust:3,helis:2,events:['bird','leak']},
+ {name:'הנהר בקניון',desc:'נהר מתפתל בין צוקים גבוהים. גשרי אבן, קווי מתח שחוצים את העמק ורוחות קניון שמרימות ומפילות.',city:'canyon',atmo:'noon',wind:2.4,gust:4.5,turb:2.6,thermal:1.2,helis:1,events:['sputter','shear']},
+ {name:'האי הטרופי',desc:'אי צר בין שני ימים, הר געש עשן באופק וסערה טרופית. רוחות חזקות ודליפת דלק.',city:'island',atmo:'storm',wind:3,gust:6,turb:2.8,fuel:85,helis:2,events:['leak','bird']},
+ {name:'אזור התעשייה',desc:'ארובות ענק עם עשן שמסתיר את הדרך, גשרי צינורות ומנופים. לילה, עשן, אש במנוע וגלגלים תקועים.',city:'industrial',atmo:'night',fog:[110,720],helis:3,events:['fire','gearjam']},
+ {name:'זיקוקים מעל האגם',desc:'טיסת לילה מעל האגם בזמן מופע זיקוקים. אורות מסנוורים, רוח וכמעט כל התקלות – הגמר הגדול.',city:'lake',atmo:'night',fireworks:true,wind:2.2,gust:4,turb:2.2,helis:3,obsGap:90,fuel:85,events:['bird','sputter','fire','shear']}
+].map((l,i)=>({...BASE,seed:1000+i*37,len:[2300,2200,2400,2600,2600,2800,3000,3400,2400,3000,2600,2800,2500,2700,3000][i],...l}));
 /* ---------- difficulty: rookie / captain / ace ---------- */
 const DIFFS={
   rookie:{n:'חניך',i:'🟢',d:'רוח חלשה, יותר זמן לתקלות, מדפים אוטומטיים. ללמוד לטוס.',wind:.6,gust:.6,turb:.6,bias:.7,leak:.75,emgTime:1.4,emgNeed:.8,helis:-1,gap:1.25,fuel:10,proc:false,flaps:false,spoil:false,coins:.8},
@@ -807,7 +830,7 @@ function cardArt(L,i){
   const sil=dark?'#05060c':L.atmo==='snow'?'#4a5260':'#1b1430',lit=dark?'#ffd36a':'#ffffff22';
   let sh='',win='';const W=300,H=110,base=H-14,th=L.city==='blender'?'downtown':L.city;
   if(L.carrier){sh=`<path d="M40 ${base}h180l20-10H70z" fill="${sil}"/><rect x="150" y="${base-22}" width="18" height="14" fill="${sil}"/><rect x="0" y="${base}" width="${W}" height="14" fill="#123c58"/>`;}
-  else if(th==='mountain'){for(let k=0;k<7;k++){const x=k*48-20+R()*20,h=40+R()*55;sh+=`<path d="M${x} ${base}L${x+40} ${base-h}L${x+80} ${base}z" fill="${sil}"/><path d="M${x+40} ${base-h}l-10 ${h*.25}h20z" fill="#eef1f4"/>`;}}
+  else if(th==='mountain'||th==='canyon'){for(let k=0;k<7;k++){const x=k*48-20+R()*20,h=40+R()*55;sh+=`<path d="M${x} ${base}L${x+40} ${base-h}L${x+80} ${base}z" fill="${sil}"/><path d="M${x+40} ${base-h}l-10 ${h*.25}h20z" fill="#eef1f4"/>`;}}
   else for(let x=-4;x<W;){const w=12+R()*22,h=(th==='old'?14:th==='desert'?18:th==='coastal'?20:26)+R()*(th==='future'||th==='downtown'?70:th==='old'?18:40);
     sh+=`<rect x="${x.toFixed(1)}" y="${(base-h).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${sil}"/>`;
     if(th==='old'&&R()<.4)sh+=`<circle cx="${(x+w/2).toFixed(1)}" cy="${(base-h).toFixed(1)}" r="${(w/2.4).toFixed(1)}" fill="${sil}"/>`;
@@ -815,6 +838,9 @@ function cardArt(L,i){
     for(let y=base-h+5;y<base-4;y+=7)for(let wx=x+3;wx<x+w-3;wx+=5)if(R()<(dark?.35:.12))win+=`<rect x="${wx.toFixed(1)}" y="${y.toFixed(1)}" width="2" height="3" fill="${lit}"/>`;
     x+=w+1+R()*4;}
   if(th==='coastal'&&!L.carrier)sh+=`<rect x="0" y="${base}" width="${W}" height="14" fill="#1d4f6e"/>`;
+  if(['lake','island','canyon'].includes(th))sh+=`<rect x="${th==='lake'?70:th==='canyon'?100:0}" y="${base-2}" width="${th==='lake'?160:th==='canyon'?100:W}" height="16" fill="#1f5f86"/>`;
+  if(th==='industrial')for(const cx of [60,150,230])sh+=`<rect x="${cx}" y="${base-80}" width="9" height="80" fill="${sil}"/><rect x="${cx}" y="${base-74}" width="9" height="4" fill="#b3261e"/><circle cx="${cx-6}" cy="${base-90}" r="10" fill="#8d8a8655"/><circle cx="${cx-20}" cy="${base-98}" r="14" fill="#8d8a8644"/>`;
+  if(L.fireworks)for(const [fx,fy,fc] of [[80,22,'#ff6a5a'],[160,14,'#6aff9a'],[235,26,'#ffd24a']])for(let k=0;k<10;k++){const a=k/10*6.28;sh+=`<line x1="${fx}" y1="${fy}" x2="${(fx+Math.cos(a)*12).toFixed(1)}" y2="${(fy+Math.sin(a)*12).toFixed(1)}" stroke="${fc}" stroke-width="1.6"/>`;}
   const sun=['storm','nightstorm'].includes(L.atmo)?'':`<circle cx="${dark?236:70}" cy="${dark?26:base-18}" r="${dark?10:22}" fill="${dark?'#e8ecff':'#fff1c8'}" opacity=".9"/>`;
   return `<svg class="art" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sk[0]}"/><stop offset=".6" stop-color="${sk[1]}"/><stop offset="1" stop-color="${sk[2]}"/></linearGradient></defs><rect width="${W}" height="${H}" fill="url(#${id})"/>${sun}${sh}${win}<rect y="${base}" width="${W}" height="${H-base}" fill="${sil}" opacity=".6"/></svg>`;
 }
@@ -1004,13 +1030,34 @@ function paintCoins(){for(const id of ['coinTxt','coinTxt2'])$(id).lastElementCh
 function renderPlanes(){
   const bar=(lab,v)=>`<span>${lab}</span><i style="width:${Math.round(v*100)}%"></i>`;
   $('planesH').innerHTML=PLANES.map(p=>{const own=meta.planes.includes(p.id),sel=meta.plane===p.id;
-    return `<button class="pl ${sel?'sel':''} ${own?'':'lock'}" data-id="${p.id}">${esc(p.name)}<small>${esc(p.d)}</small><span class="bar">${bar('זריזות',p.turn/1.4)}${bar('מהירות',p.speed/1.2)}${bar('דלק',p.fuel/1.5)}</span><small>${sel?'נבחר':own?'בבעלותך':COIN_SVG+' '+p.price}</small></button>`;}).join('');
+    return `<button class="pl ${sel?'sel':''} ${own?'':'lock'}" data-id="${p.id}">${esc(p.name)}<small>${esc(p.d)}</small><span class="bar">${bar('זריזות',p.turn/1.5)}${bar('מהירות',p.speed/1.25)}${bar('דלק',p.fuel/1.7)}</span><small>${sel?'נבחר':own?'בבעלותך':COIN_SVG+' '+p.price}</small></button>`;}).join('');
 }
-$('planesH').addEventListener('click',async e=>{const b=e.target.closest('.pl');if(!b)return;const p=PLANES.find(x=>x.id===b.dataset.id);
-  if(!meta.planes.includes(p.id)){if(!meta.buyPlane(p)){b.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:250});return;}snd.coin();}
-  meta.selectPlane(p.id);b.lastElementChild.textContent='טוען…';
-  try{await usePlane(p.id);}catch(err){b.lastElementChild.textContent='שגיאה בטעינה';return;}
-  snd.click();renderHangar();});
+$('planesH').addEventListener('click',e=>{const b=e.target.closest('.pl');if(!b)return;snd.click();hvShow(b.dataset.id);$('hv').scrollIntoView({behavior:'smooth',block:'nearest'});});
+$('hvB').addEventListener('click',async()=>{const p=PLANES.find(x=>x.id===hvId);if(!p||meta.plane===p.id)return;const b=$('hvB');
+  if(!meta.planes.includes(p.id)){if(!meta.buyPlane(p)){b.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:250});return;}snd.coin();
+    if(PLANES.every(q=>meta.planes.includes(q.id)))sticker('planes');}
+  meta.selectPlane(p.id);b.textContent='טוען…';
+  try{await usePlane(p.id);}catch(err){b.textContent='שגיאה בטעינה';return;}
+  snd.click();renderHangar();hvShow(p.id);});
+/* ---------- hangar: the chosen plane turning on a stand before you buy or pick it ---------- */
+let hvR=null,hvS=null,hvCam=null,hvObj=null,hvId=null,hvOn=false;
+function hvInit(){if(hvR)return;hvR=new THREE.WebGLRenderer({canvas:$('hvC'),antialias:true,alpha:true});hvR.setPixelRatio(Math.min(2,devicePixelRatio||1));
+  hvR.outputColorSpace=THREE.SRGBColorSpace;hvR.toneMapping=THREE.ACESFilmicToneMapping;hvS=new THREE.Scene();
+  hvS.add(new THREE.HemisphereLight(0xe4ecff,0x3a3346,1.7));const d=new THREE.DirectionalLight(0xffffff,2.4);d.position.set(6,9,7);hvS.add(d);
+  const d2=new THREE.DirectionalLight(0x9fc0ff,.8);d2.position.set(-7,3,-6);hvS.add(d2);hvCam=new THREE.PerspectiveCamera(30,2,.1,600);}
+function paintHv(){const p=PLANES.find(x=>x.id===hvId);if(!p)return;const own=meta.planes.includes(p.id),sel=meta.plane===p.id,b=$('hvB');
+  $('hvN').textContent=p.name;$('hvD').textContent=p.d;b.disabled=sel;b.innerHTML=sel?'נבחר ✓':own?'בחר את המטוס':'קנה ב-'+COIN_SVG+' '+p.price;
+  document.querySelectorAll('#planesH .pl').forEach(e=>e.classList.toggle('pv',e.dataset.id===hvId));}
+async function hvShow(id){hvInit();hvId=id;paintHv();const p=PLANES.find(x=>x.id===id);
+  if(!planeCache[id]){$('hvN').textContent=p.name+' · טוען…';try{const g=await load(p.file,'x');planeCache[id]=g.scene;}catch(e){$('hvN').textContent='שגיאה בטעינה';return;}}
+  if(hvId!==id)return;paintHv();if(hvObj)hvS.remove(hvObj);
+  hvObj=new THREE.Group();const m=planeCache[id].clone(true);m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.setScalar(1);applyLivery(m,meta.livery);
+  m.traverse(o=>{if(o.isSprite)o.visible=false;});
+  const bx=new THREE.Box3().setFromObject(m),c=bx.getCenter(new V3()),sz=bx.getSize(new V3()).length();m.position.sub(c);hvObj.add(m);hvS.add(hvObj);
+  hvCam.position.set(sz*.62,sz*.3,sz*.62);hvCam.lookAt(0,0,0);if(!hvOn){hvOn=true;requestAnimationFrame(hvLoop);}}
+function hvLoop(){if(!hvOn)return;if($('hangar').classList.contains('hide')){hvOn=false;return;}
+  const c=$('hvC'),w=c.clientWidth,h=c.clientHeight;if(w&&h&&(c.width!==Math.round(w*hvR.getPixelRatio())||c.height!==Math.round(h*hvR.getPixelRatio()))){hvR.setSize(w,h,false);hvCam.aspect=w/h;hvCam.updateProjectionMatrix();}
+  if(hvObj)hvObj.rotation.y+=.012;hvR.render(hvS,hvCam);requestAnimationFrame(hvLoop);}
 function renderHangar(){
   renderPlanes();
   $('livs').innerHTML=LIVERIES.map(L=>{const own=meta.owned.includes(L.id),sel=meta.livery===L.id;
@@ -1021,10 +1068,30 @@ $('livs').addEventListener('click',e=>{const b=e.target.closest('.lv');if(!b)ret
   if(!meta.owned.includes(L.id)){if(!meta.buy(L)){b.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:250});return;}snd.coin();}
   meta.select(L.id);applyLivery(model,L.id);snd.click();renderHangar();});
 const ovSwap=(from,to)=>{snd.start();$(from).classList.add('hide');$(to).classList.remove('hide');};
-$('hangarB').addEventListener('click',()=>{renderHangar();ovSwap('start','hangar');});
+$('hangarB').addEventListener('click',()=>{renderHangar();ovSwap('start','hangar');hvShow(meta.plane);});
 $('hangBack').addEventListener('click',()=>{paintCoins();ovSwap('hangar','start');});
-$('achB').addEventListener('click',()=>{$('achList').innerHTML=ACH.map(a=>`<div class="ach ${meta.ach[a.id]?'':'off'}">${TROPHY_SVG}<span><b>${esc(a.t)}</b>${esc(a.d)}</span></div>`).join('');ovSwap('start','achs');});
+$('achB').addEventListener('click',()=>{renderAlbum();$('achList').innerHTML=ACH.map(a=>`<div class="ach ${meta.ach[a.id]?'':'off'}">${TROPHY_SVG}<span><b>${esc(a.t)}</b>${esc(a.d)}</span></div>`).join('');ovSwap('start','achs');});
 $('achBack').addEventListener('click',()=>ovSwap('achs','start'));
+/* ---------- sticker album ---------- */
+const LV_EMO=['🌆','⛽','🌬️','🏜️','🌫️','🚁','❄️','⚡','⚓','🏔️','⛵','🏞️','🌋','🏭','🎆'];
+const STK=[...LEVELS.map((L,i)=>({id:'l'+i,e:LV_EMO[i]||'⭐',t:L.name,d:'3 כוכבים בשלב '+(i+1),lv:1})),
+  {id:'first',e:'🛬',t:'נחיתה ראשונה',d:'נחת בשלום בפעם הראשונה'},{id:'land10',e:'🔟',t:'עשר נחיתות',d:'10 נחיתות מוצלחות'},{id:'land50',e:'🏅',t:'חמישים נחיתות',d:'50 נחיתות מוצלחות'},
+  {id:'captain',e:'🟡',t:'קברניט',d:'נחיתה ברמת קברניט'},{id:'ace',e:'🔴',t:'אס',d:'נחיתה ברמת אס'},{id:'birds',e:'🐦',t:'להקה בשמיים',d:'טיפלת בפגיעת ציפורים'},
+  {id:'fire',e:'🧯',t:'כבאי',d:'כיבית אש במנוע'},{id:'trap',e:'🪝',t:'תפסת את הכבל',d:'נחיתה על נושאת המטוסים'},{id:'night',e:'🌙',t:'ינשוף לילה',d:'נחיתת לילה'},
+  {id:'planes',e:'✈️',t:'צי מלא',d:'כל המטוסים בהאנגר'},{id:'rank8',e:'🎖️',t:'טייס',d:'הגעת לדרגת טייס'},{id:'master',e:'🏆',t:'אלוף השמיים',d:'3 כוכבים בכל השלבים'}];
+let stkHave=(()=>{try{return JSON.parse(localStorage.getItem('el_stk')||'[]');}catch(e){return [];}})();
+const stkSave=()=>{try{localStorage.setItem('el_stk',JSON.stringify(stkHave));}catch(e){}};
+LEVELS.forEach((L,i)=>{if(stars[i]===3&&!stkHave.includes('l'+i))stkHave.push('l'+i);});stkSave();   // earlier 3-star landings count too
+const stkQ=[];let stkBusy=false;
+function sticker(id){if(stkHave.includes(id))return;const S=STK.find(x=>x.id===id);if(!S)return;stkHave.push(id);stkSave();stkQ.push(S);if(!stkBusy)nextStk();
+  if(id!=='master'&&LEVELS.every((L,i)=>stars[i]===3))sticker('master');}
+function nextStk(){const S=stkQ.shift();if(!S){stkBusy=false;return;}stkBusy=true;const el=$('stkPop');
+  el.querySelector('.stk').classList.toggle('lv',!!S.lv);el.querySelector('i').textContent=S.e;el.querySelector('b').textContent=S.t;
+  el.querySelector('span').textContent='מדבקה חדשה! '+stkHave.length+'/'+STK.length;el.classList.remove('hide','show');void el.offsetWidth;el.classList.add('show');snd.coin&&snd.coin();buzz([30,40,60]);
+  setTimeout(()=>{el.classList.add('hide');el.classList.remove('show');setTimeout(nextStk,350);},2300);}
+function renderAlbum(){const three=LEVELS.filter((L,i)=>stars[i]===3).length;
+  $('stkHead').innerHTML=`<div class="ch">⭐ <b>אתגר 3 כוכבים:</b> ${three} / ${LEVELS.length} שלבים<div class="pb"><i style="width:${three/LEVELS.length*100}%"></i></div><small>${stkHave.length} / ${STK.length} מדבקות באלבום</small></div>`;
+  $('stkGrid').innerHTML=STK.map(S=>{const h=stkHave.includes(S.id);return `<div class="stk ${h?'':'off'} ${S.lv?'lv':''}" title="${esc(S.d)}"><i>${h?S.e:'?'}</i>${esc(h?S.t:S.d)}</div>`;}).join('');}
 const toastQ=[];let toastBusy=false;
 function achieve(id){if(!meta.unlock(id))return;const a=ACH.find(x=>x.id===id);toastQ.push(a);P.newAch=(P.newAch||[]).concat(a.t);if(!toastBusy)nextToast();}
 function nextToast(){const a=toastQ.shift();if(!a){toastBusy=false;return;}toastBusy=true;snd.achieve();
@@ -1099,7 +1166,7 @@ function startEmg(type){
 }
 function endEmg(ok){
   const e=P.emg;if(!e||e.done)return;e.done=true;['emg','emgBtn','emgSeq','emgList'].forEach(i=>$(i).classList.add('hide'));say(ok?e.E.ok:e.E.bad);
-  if(ok){P.handled++;snd.achieve();if(P.handled>=1)achieve('calm');}
+  if(ok){P.handled++;snd.achieve();if(P.handled>=1)achieve('calm');if(e.type==='bird')sticker('birds');if(e.type==='fire')sticker('fire');}
   const t=e.type;
   if(t==='bird')P.pow2=ok?.85:.6;
   if(t==='sputter')P.pow2=ok?1:.6;
@@ -1155,7 +1222,7 @@ function reset(){LV=applyDiff(lvl<0?RANDOM:LEVELS[lvl]);Object.assign(P,{t:0,win
 const AIRPORT=/^(Runway|RunwayGrass|RwyCenter|RwyEdgeLine|Threshold|EdgeLight|Approach|ControlTower)/;
 function prepareWorld(){
   const A=ATMOS[LV.atmo],ext=LV.city==='blender',theme=ext?'downtown':LV.city;
-  const opts={snow:!!A.snow,wet:!!A.rain,shafts:!!A.shafts,carrier:!!LV.carrier,len:LV.len,zStart:ext?BLENDER_END:30,obsGap:LV.obsGap,halfW:LV.halfW,ampMul:LV.ampMul,kAdd:LV.kAdd,seaRun:LV.seaRun},key=[theme,LV.seed,opts.snow,opts.wet,opts.shafts,opts.carrier,opts.len,opts.zStart,opts.obsGap,opts.halfW,opts.ampMul,opts.kAdd,opts.seaRun].join('|');
+  const opts={snow:!!A.snow,wet:!!A.rain,shafts:!!A.shafts,carrier:!!LV.carrier,len:LV.len,zStart:ext?BLENDER_END:30,obsGap:LV.obsGap,halfW:LV.halfW,ampMul:LV.ampMul,kAdd:LV.kAdd,seaRun:LV.seaRun,fireworks:!!LV.fireworks},key=[theme,LV.seed,opts.snow,opts.wet,opts.shafts,opts.carrier,opts.len,opts.zStart,opts.obsGap,opts.halfW,opts.ampMul,opts.kAdd,opts.seaRun,opts.fireworks].join('|');
   if(!gen||gen.key!==key){if(gen)gen.dispose();gen=buildCity(theme,LV.seed,renderer,opts);gen.key=key;scene.add(gen.group);}
   blenderCity.visible=ext;
   // the Blender city keeps its streets; its own small airport is replaced by the longer route
@@ -1207,7 +1274,7 @@ const _pb=new THREE.Box3(),_sr=new THREE.Ray(),_sh=new V3();
 function segHitsBox(a,b,box){_sr.origin.copy(a);_sr.direction.subVectors(b,a);const L=_sr.direction.length();if(L<1e-4)return box.containsPoint(a);_sr.direction.divideScalar(L);
   return _sr.intersectBox(box,_sh)!==null&&_sh.distanceTo(a)<=L;}
 function worldPts(list){model.updateMatrixWorld(true);return list.map(p=>p.clone().applyMatrix4(model.matrixWorld));}
-const HIT={Ship:'ספינה',Rig:'אסדת קידוח',Dome:'כיפה על גג',Train:'רכבת',Station:'תחנת רכבת',LM_Carrier:'נושאת המטוסים',RockArch:'שער סלע',Cable:'רכבל',Swing:'מטען של מנוף',LM_Eiffel:LANDMARK_NAMES.Eiffel,LM_Burj:LANDMARK_NAMES.Burj,LM_Clock:LANDMARK_NAMES.Clock,LM_Needle:LANDMARK_NAMES.Needle,LM_Bridge:LANDMARK_NAMES.Bridge,LM_Lighthouse:LANDMARK_NAMES.Lighthouse,LM_Balloon:LANDMARK_NAMES.Balloon,Heli:'מסוק',Spire:'מגדל המחט',Gantry:'מנוף נמל',Containers:'ערימת מכולות',Arch:'שער אבן',Minaret:'צריח',Hoop:'טבעת',Tube:'צינור הרכבת המגנטית',Wheel:'גלגל ענק'};
+const HIT={Mast:'תורן של סירה',Footbridge:'גשר להולכי רגל',Fountain:'מזרקה',StoneBridge:'גשר אבן',Pylon:'עמוד חשמל',PowerLine:'קווי מתח',Chimney:'ארובה',PipeBridge:'גשר צינורות',Ship:'ספינה',Rig:'אסדת קידוח',Dome:'כיפה על גג',Train:'רכבת',Station:'תחנת רכבת',LM_Carrier:'נושאת המטוסים',RockArch:'שער סלע',Cable:'רכבל',Swing:'מטען של מנוף',LM_Eiffel:LANDMARK_NAMES.Eiffel,LM_Burj:LANDMARK_NAMES.Burj,LM_Clock:LANDMARK_NAMES.Clock,LM_Needle:LANDMARK_NAMES.Needle,LM_Bridge:LANDMARK_NAMES.Bridge,LM_Lighthouse:LANDMARK_NAMES.Lighthouse,LM_Balloon:LANDMARK_NAMES.Balloon,Heli:'מסוק',Spire:'מגדל המחט',Gantry:'מנוף נמל',Containers:'ערימת מכולות',Arch:'שער אבן',Minaret:'צריח',Hoop:'טבעת',Tube:'צינור הרכבת המגנטית',Wheel:'גלגל ענק'};
 const prettyHit=n=>HIT[n]?HIT[n]:/Skybridge/.test(n)?'גשר בין המגדלים':/Crane/.test(n)?'מנוף בנייה':/ControlTower/.test(n)?'מגדל הפיקוח':/ObstacleTower/.test(n)?'מגדל באמצע השדרה':'גורד שחקים';
 
 // Hide the aircraft after a crash without hiding the plane group itself: the group carries the landing light,
@@ -1223,6 +1290,7 @@ function showEnd(win,title,reason,stats,score){
   const f=()=>{$('endT').textContent=title;$('endT').style.color=win?'var(--green)':'var(--red)';$('endR').textContent=reason;
     const st=win?(P.stars||1):0;
     if(win&&lvl>=0){stars[lvl]=Math.max(stars[lvl]||0,st);bests[lvl]=Math.max(bests[lvl]||0,score);saveJ('el_stars',stars);saveJ('el_bests',bests);}
+    if(win&&lvl>=0&&st===3)sticker('l'+lvl);
     if(LEVELS.every((_,i)=>stars[i]>0))achieve('captain');
     const best=lvl>=0?bests[lvl]||0:score;
     $('next').classList.toggle('hide',!(lvl<0||(win&&lvl<LEVELS.length-1)));$('next').textContent=lvl<0?'עיר חדשה':'לשלב הבא';
@@ -1304,7 +1372,7 @@ function fly(dt){
   if(minY-gY<25&&P.vy<-6)warns.push('ירידה מהירה מדי!');
   if(minY<=gY+.12){
     const onR=deckXZ;
-    if(!onR)return crash(P.pos.z>CITY_END?'התרסקת ברחובות העיר':RWY.carrier?'נפלת לים':'נחתת מחוץ למסלול');
+    if(!onR)return crash(P.pos.z>CITY_END?(THEMES[LV.city]&&THEMES[LV.city].water?'נפלת למים':'התרסקת ברחובות העיר'):RWY.carrier?'נפלת לים':'נחתת מחוץ למסלול');
     if(P.gearT<.9)return crash('נחיתת גחון – שכחת להוריד גלגלים');
     if(P.vy<-5.5)return crash(`נחיתה קשה מדי (${(-P.vy).toFixed(1)} מ׳/ש׳)`);
     if(Math.abs(P.roll)>.3)return crash('הכנף נגעה במסלול');
@@ -1338,6 +1406,8 @@ function roll(dt){
     if(t.sink<1.5)achieve('soft');if(t.off<1)achieve('center');if(P.stars===3)achieve('three');
     if(RINGS.length&&P.rings===RINGS.length)achieve('all_rings');if(gfx.atmo.rain)achieve('storm');if(gfx.atmo.win>=3)achieve('night');
     if(lvl<0&&meta.bumpNomad()>=5)achieve('nomad');careerRecord(true);if(meta.earned>=1000)achieve('rich');
+    {const D=DIFF();sticker('first');if(career.log.landings>=10)sticker('land10');if(career.log.landings>=50)sticker('land50');
+     if(D===DIFFS.captain)sticker('captain');if(D===DIFFS.ace)sticker('ace');if(RWY.carrier)sticker('trap');if(gfx.atmo.win>=3)sticker('night');if(career.lv>=8)sticker('rank8');}
     showEnd(true,'נחתת!','כל הנוסעים בחוץ בשלום.',[['קצב ירידה במגע',t.sink.toFixed(1)+' מ׳/ש׳'],['סטייה מקו האמצע',t.off.toFixed(1)+' מ׳'],['מגע אחרי הסף',Math.round(t.dist)+' מ׳'],['דלק שנשאר',Math.round(t.fuel)+'%'],['חירום שטופל',(P.handled||0)+' (+'+(P.handled||0)*60+')'],['רשימת תיוג',P.chk?'הושלמה (+40)':'לא הושלמה'],...(DIFF().flaps?[['דחף הפוך ובלמי אוויר',(P.rev?'✓':'✗')+' '+(DIFF().spoil?(P.spoilDep?'✓':'✗'):'')+' (+'+pro+')']]:[]),['רמת קושי',DIFF().i+' '+DIFF().n],['זמן טיסה',Math.round(t.time)+' שנ׳ ('+(tb>=0?'+':'')+tb+')'],['טבעות',P.rings+'/'+RINGS.length+' (+'+rp+')']],score);}
   setWarn([]);
 }

@@ -23,7 +23,16 @@ export const THEMES = {
   mountain: { name: 'מעבר הרים', styles: ['rock'], h: [50, 190], amp: 70, halfW: 40, ground: 0x4d5c3a,
     obstacles: ['rockarch', 'cable', 'swing', 'rockarch', 'cable'], ceil: 80, sky: [150, 420], parapet: 0x6a645c, mountains: true, pines: true, noSigns: true, noRoofs: true, balloons: 2 },
   future: { name: 'העיר העתידנית', styles: ['neon', 'dark', 'glass', 'neon'], h: [60, 260], amp: 40, halfW: 36, ground: 0x1a1a22,
-    crowns: true, obstacles: ['hoop', 'tube', 'hoop', 'swing', 'tube', 'hoop'], ceil: 95, lm: ['Needle', 'Burj', 'Needle'], sky: [60, 260], parapet: 0x2a2a34 }
+    crowns: true, obstacles: ['hoop', 'tube', 'hoop', 'swing', 'tube', 'hoop'], ceil: 95, lm: ['Needle', 'Burj', 'Needle'], sky: [60, 260], parapet: 0x2a2a34 },
+  // the avenue is water: a lake through the city, a river in a canyon, an island between two seas, and a smoky industrial zone
+  lake: { name: 'עיר האגם', styles: ['glass', 'white', 'pastel', 'beige'], h: [22, 150], amp: 45, halfW: 58, ground: 0x4e6a46, water: true,
+    obstacles: ['mast', 'footbridge', 'fountain', 'mast', 'footbridge', 'fountain'], ceil: 82, lm: ['Bridge', 'Needle'], balloons: 4, sky: [25, 140], parapet: 0xe9e6de, boats: true },
+  canyon: { name: 'הנהר בקניון', styles: ['rock'], h: [70, 210], amp: 78, halfW: 34, ground: 0x6b5a44, water: true, river: true,
+    obstacles: ['stonebridge', 'pylon', 'rockarch', 'stonebridge', 'pylon', 'cable'], ceil: 78, sky: [150, 420], parapet: 0x6a645c, mountains: true, pines: true, noSigns: true, noRoofs: true, balloons: 1, boats: true },
+  island: { name: 'האי הטרופי', styles: ['pastel', 'white', 'sand', 'pastel'], h: [8, 48], amp: 42, halfW: 38, ground: 0xcdb98a, sea: 1, isle: true, palms: true,
+    obstacles: ['mast', 'bridge', 'swing', 'fountain', 'mast'], ceil: 70, lighthouse: true, balloons: 5, sky: [12, 60], parapet: 0xf6efe0, volcano: true },
+  industrial: { name: 'אזור התעשייה', styles: ['concrete', 'brick', 'dark', 'concrete'], h: [16, 85], amp: 30, halfW: 40, ground: 0x393834,
+    obstacles: ['chimney', 'pipe', 'gantry', 'chimney', 'pipe', 'crane'], ceil: 88, sky: [25, 100], parapet: 0x77736c, noSigns: true }
 };
 
 
@@ -73,18 +82,24 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(2600, top - gBot).rotateX(-Math.PI / 2), std(snow ? 0xe8ecf0 : TH.ground, .95));
   ground.position.set(0, -.03, (top + gBot) / 2); add(ground, false);
   const ribbon = (offA, offB, y, mat) => {
-    const pos = [], idx = []; let n = 0;
-    for (let z = Z0 + 10; z >= ZEND - 10; z -= 8) { const c = center(z); pos.push(c + offA, y, z, c + offB, y, z); if (n) idx.push(2 * n - 2, 2 * n - 1, 2 * n, 2 * n - 1, 2 * n + 1, 2 * n); n++; }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const pos = [], idx = [], uv = []; let n = 0;
+    for (let z = Z0 + 10; z >= ZEND - 10; z -= 8) { const c = center(z); pos.push(c + offA, y, z, c + offB, y, z); uv.push(offA / 1400, z / 600, offB / 1400, z / 600); if (n) idx.push(2 * n - 2, 2 * n - 1, 2 * n, 2 * n - 1, 2 * n + 1, 2 * n); n++; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     disposables.push(g); return add(new THREE.Mesh(g, mat), false);
   };
   const roadM = opts.wet ? std(0x141518, .16, .4) : std(snow ? 0x6a6e74 : 0x1d1d21, .85), walkM = std(snow ? 0xdfe3e8 : 0x7a7670, .9);
+  if (TH.water) {   // lake / river: water between two stone promenades
+    ribbon(-halfW, halfW, .05, seaMat());
+    const quay = std(TH.river ? 0x6d6152 : 0xb9b2a3, .9);
+    ribbon(halfW, halfW + 7, .12, walkM); ribbon(-halfW - 7, -halfW, .12, walkM); ribbon(halfW - .6, halfW, .3, quay); ribbon(-halfW, -halfW + .6, .3, quay);
+  } else {
   ribbon(-halfW, halfW, .03, roadM);
   ribbon(halfW, halfW + 7, .12, walkM); ribbon(-halfW - 7, -halfW, .12, walkM);
   for (const z of STREETS) { const st = new THREE.Mesh(new THREE.PlaneGeometry(540, 22).rotateX(-Math.PI / 2), roadM); st.position.set(0, .02, z); add(st, false); }
+  }
   // lane dashes
   const dashes = [];
-  for (let z = Z0; z > ZEND; z -= 24) for (const off of [-halfW / 2, 0, halfW / 2]) dashes.push([center(z) + off, z, Math.atan(slope(z))]);
+  if (!TH.water) for (let z = Z0; z > ZEND; z -= 24) for (const off of [-halfW / 2, 0, halfW / 2]) dashes.push([center(z) + off, z, Math.atan(slope(z))]);
   instanced(new THREE.BoxGeometry(.5, .05, 7), glow(.9, .9, .85), dashes, (a, d) => { d.position.set(a[0], .07, a[1]); d.rotation.set(0, a[2], 0); }, false);
 
   /* ---------- sea / beach ---------- */
@@ -92,9 +107,12 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   if (TH.sea) {
     seaEdge = 175;
     const wm = seaMat();
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(1400, span).rotateX(-Math.PI / 2), wm); water.position.set(TH.sea * (seaEdge + 22 + 700), .08, mid); add(water, false);
-    const beach = new THREE.Mesh(new THREE.PlaneGeometry(26, span).rotateX(-Math.PI / 2), std(snow ? 0xe8ecf0 : TH.containers ? 0x5d5d5f : 0xe3cf9e, .95));
-    beach.position.set(TH.sea * (seaEdge + 9), .1, mid); add(beach, false);
+    if (TH.isle) seaEdge = 150;
+    for (const sd of TH.isle ? [-1, 1] : [TH.sea]) {
+      const water = new THREE.Mesh(new THREE.PlaneGeometry(1400, span).rotateX(-Math.PI / 2), wm); water.position.set(sd * (seaEdge + 22 + 700), .08, mid); add(water, false);
+      const beach = new THREE.Mesh(new THREE.PlaneGeometry(26, span).rotateX(-Math.PI / 2), std(snow ? 0xe8ecf0 : TH.containers ? 0x5d5d5f : 0xe3cf9e, .95));
+      beach.position.set(sd * (seaEdge + 9), .1, mid); add(beach, false);
+    }
   }
 
   function seaMat() {
@@ -138,7 +156,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   };
   const pick = () => TH.styles[(R() * TH.styles.length) | 0];
   /* ---------- landmarks from Blender: planned first so the buildings make room ---------- */
-  const reserved = [], lmZ = [], dyn = [], rings = [], faces = [];
+  const reserved = [], lmZ = [], dyn = [], rings = [], faces = [], plumes = [];
   const lms = hasLandmarks() ? (TH.lm || []) : [];
   lms.forEach((key, i) => {
     let z = zA - (i + 1) / (lms.length + 1) * (zA - zB);
@@ -172,7 +190,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
         let lim = side === 1 ? -Infinity : Infinity;
         for (let zz = za; zz <= zb; zz += 4) lim = side === 1 ? Math.max(lim, center(zz)) : Math.min(lim, center(zz));
         let off = halfW + 8 + R() * 3, col = 0;
-        const maxOff = TH.sea === side ? seaEdge - 6 : 262;
+        const maxOff = TH.sea === side || TH.isle ? seaEdge - 6 : 262;
         while (true) {
           const w = 14 + R() * 30, xi = lim + side * off, xo = lim + side * (off + w);
           if (Math.abs(xo) > maxOff) break;
@@ -232,6 +250,53 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
       add(boxMesh(x1 - x0 + 16, 14, 18, c, y + 7, z, m)); add(boxMesh(x1 - x0 - 10, 5, 14, c, y + 15, z, m));
       solid('RockArch', x0 - 8, 0, z - 9, x0 + 8, y + 4, z + 9, true); solid('RockArch', x1 - 8, 0, z - 9, x1 + 8, y + 4, z + 9, true); solid('RockArch', x0 - 8, y, z - 9, x1 + 8, y + 17.5, z + 9, true); }
     if (type === 'cable') cableCar(z, c);
+    if (type === 'mast') {   // a sailboat moored in the water: a tall thin mast you must not clip
+      const x = c + sd * (halfW * (.25 + R() * .4)), h = 28 + R() * 14, hull = std(R() < .5 ? 0xf4f4f2 : 0x1d3b5c, .5, .1), sail = std(0xf2efe6, .8);
+      add(boxMesh(4, 2, 13, x, .8, z, hull)); add(boxMesh(.5, h, .5, x, h / 2 + 1.5, z, std(0xd0d0d0, .3, .8)));
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute([0, 3, -.3, 0, h, -.3, 0, 3, -6.5], 3)); sg.computeVertexNormals(); disposables.push(sg);
+      const sm = new THREE.Mesh(sg, sail); sm.material.side = THREE.DoubleSide; sm.position.set(x, 0, z); add(sm);
+      solid('Mast', x - .6, 0, z - 6.5, x + .6, h + 1.5, z + 6.5, true); }
+    if (type === 'footbridge') {   // low pedestrian bridge: go over it, or squeeze underneath
+      const y = 13 + R() * 6, x0 = c - halfW - 8, x1 = c + halfW + 8, m = std(snow ? 0xe8ecf0 : 0xd8d2c4, .8), rail = std(0x2c2c30, .4, .7);
+      add(boxMesh(x1 - x0, 1.6, 6, c, y, z, m));
+      for (const s of [-2.8, 2.8]) add(boxMesh(x1 - x0, 1.1, .2, c, y + 1.35, z + s, rail));
+      for (const xx of [x0 + 4, x1 - 4]) add(boxMesh(5, y, 6, xx, y / 2, z, m));
+      solid('Footbridge', x0, y - .8, z - 3, x1, y + 1.9, z + 3, true); }
+    if (type === 'fountain') {   // a giant water jet in the middle of the lake
+      const x = c + sd * (R() * halfW * .3), h = 45 + R() * 25;
+      const jm = new THREE.MeshStandardMaterial({ color: 0xdff2ff, transparent: true, opacity: .55, roughness: .2, emissive: 0x335566, depthWrite: false }); disposables.push(jm);
+      const jg = new THREE.CylinderGeometry(1.6, 4.5, h, 14, 1, true).translate(0, h / 2, 0); disposables.push(jg);
+      const jet = new THREE.Mesh(jg, jm); jet.position.set(x, 0, z); add(jet, false);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(7, 14, 8), jm); cap.position.set(x, h, z); add(cap, false);
+      dyn.push(t => { const k = 1 + Math.sin(t * 2.3 + z) * .06; jet.scale.set(k, 1 + Math.sin(t * 1.7) * .04, k); cap.scale.setScalar(1 + Math.sin(t * 3.1) * .12); });
+      solid('Fountain', x - 3.5, 0, z - 3.5, x + 3.5, h + 5, z + 3.5, true); }
+    if (type === 'stonebridge') {   // old stone arch bridge across the river
+      const y = 22 + R() * 10, x0 = c - halfW - 10, x1 = c + halfW + 10, m = std(snow ? 0xdde2e6 : 0x8a7b66, .95);
+      add(boxMesh(x1 - x0, 3.5, 9, c, y, z, m));
+      for (let k = 0; k < 3; k++) { const px = x0 + 10 + k * (x1 - x0 - 20) / 2; add(boxMesh(7, y, 9, px, y / 2, z, m)); solid('StoneBridge', px - 3.5, 0, z - 4.5, px + 3.5, y, z + 4.5, true); }
+      for (const s of [-4, 4]) add(boxMesh(x1 - x0, 1.4, .8, c, y + 2.4, z + s, m));
+      solid('StoneBridge', x0, y - 1.8, z - 4.5, x1, y + 3.1, z + 4.5, true); }
+    if (type === 'pylon') {   // power line across the valley: two lattice towers and sagging cables
+      const h = 55 + R() * 20, xa = c - halfW - 14, xb = c + halfW + 14, m = std(0x8c8f94, .5, .8);
+      for (const x of [xa, xb]) { add(boxMesh(2.4, h, 2.4, x, h / 2, z, m)); add(boxMesh(18, 1.2, 1.2, x, h - 4, z, m)); add(boxMesh(14, 1, 1, x, h - 11, z, m)); solid('Pylon', x - 9, 0, z - 1.5, x + 9, h, z + 1.5, true); }
+      const wm = std(0x1a1a1c, .6, .5);
+      for (const [dy, dz] of [[-4, -6], [-4, 6], [-11, -4.5], [-11, 4.5]]) {
+        const pts = []; for (let i = 0; i <= 16; i++) { const u = i / 16; pts.push(new THREE.Vector3(xa + (xb - xa) * u, h + dy - 9 * Math.sin(Math.PI * u), z + dz * .35)); }
+        const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, .22, 5); disposables.push(tg); add(new THREE.Mesh(tg, wm), false); }
+      solid('PowerLine', xa, h - 22, z - 3, xb, h - 2, z + 3, true); }
+    if (type === 'chimney') {   // factory smokestack with a smoke plume drifting across the avenue
+      const x = c + sd * (halfW * (.35 + R() * .35)), h = 85 + R() * 45, r = 4.5;
+      const sm = std(0xb8b2aa, .85), red = std(0xb3261e, .7);
+      const cg = new THREE.CylinderGeometry(r * .8, r, h, 16).translate(0, h / 2, 0); disposables.push(cg); add(new THREE.Mesh(cg, sm)).position.set(x, 0, z);
+      for (const yy of [h - 6, h - 16]) { const bg = new THREE.CylinderGeometry(r * .84, r * .86, 4, 16); disposables.push(bg); add(new THREE.Mesh(bg, red)).position.set(x, yy, z); }
+      solid('Chimney', x - r, 0, z - r, x + r, h, z + r, true);
+      plumes.push({ x, y: h + 2, z }); }
+    if (type === 'pipe') {   // pipe bridge: three fat pipes on a steel truss across the avenue
+      const y = Math.min(TH.ceil - 12, 18 + R() * 30), x0 = c - halfW - 10, x1 = c + halfW + 10, pm = [std(0x9aa3ad, .35, .8), std(0xc8a03a, .5, .4), std(0x3f6f8f, .4, .6)];
+      [-1.8, 0, 1.8].forEach((dz, k) => { const pg = new THREE.CylinderGeometry(1.1, 1.1, x1 - x0, 12).rotateZ(Math.PI / 2); disposables.push(pg); add(new THREE.Mesh(pg, pm[k])).position.set(c, y + 1.1, z + dz); });
+      const tm = std(0x4a4a4e, .5, .7); add(boxMesh(x1 - x0, .6, 6, c, y - .3, z, tm));
+      for (const xx of [x0 + 3, x1 - 3]) add(boxMesh(3, y, 6, xx, y / 2, z, tm));
+      solid('PipeBridge', x0, y - .6, z - 3, x1, y + 2.4, z + 3, true); }
     if (type === 'tube') { const y = Math.min(TH.ceil - 10, 25 + R() * 55), x0 = c - halfW - 30, x1 = c + halfW + 30;
       add(new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, x1 - x0, 16).rotateZ(Math.PI / 2), std(0xcfd6e0, .15, .9))).position.set(c, y, z);
       add(boxMesh(x1 - x0, .6, 6.6, c, y + 3.3, z, glow(2.8, .6, 2.2)), false);
@@ -285,6 +350,48 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
     rings.forEach(r => { r.yaw = Math.atan(slope(r.z)); });
   }
 
+  /* ---------- smoke plumes, volcano, boats and fireworks ---------- */
+  const puffTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+    gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); disposables.push(t); return t; })();
+  if (plumes.length) {   // grey smoke drifting with the wind – it hides what is behind it
+    const sm = new THREE.SpriteMaterial({ map: puffTex, color: 0x8d8a86, transparent: true, opacity: .55, depthWrite: false }); disposables.push(sm);
+    for (const p of plumes) { const pf = []; for (let i = 0; i < 9; i++) { const s = new THREE.Sprite(sm); group.add(s); pf.push(s); }
+      dyn.push(t => pf.forEach((s, i) => { const k = ((t * .12 + i / pf.length) % 1); s.position.set(p.x - k * 70, p.y + k * 26, p.z + Math.sin(k * 5 + i) * 4); s.scale.setScalar(8 + k * 34); })); }
+  }
+  if (TH.volcano) {   // a smoking volcano on the horizon
+    const vz = ZEND * .55, vx = -TH.sea * 900, vm = std(0x3a2f2a, .95), lava = glow(3, .9, .2);
+    const vg = new THREE.ConeGeometry(420, 360, 28, 1, true).translate(0, 170, 0); disposables.push(vg); add(new THREE.Mesh(vg, vm), false).position.set(vx, 0, vz);
+    const cg = new THREE.CylinderGeometry(70, 80, 8, 20); disposables.push(cg); add(new THREE.Mesh(cg, lava), false).position.set(vx, 344, vz);
+    const sm = new THREE.SpriteMaterial({ map: puffTex, color: 0x5a5350, transparent: true, opacity: .6, depthWrite: false }); disposables.push(sm);
+    const pf = []; for (let i = 0; i < 12; i++) { const s = new THREE.Sprite(sm); group.add(s); pf.push(s); }
+    dyn.push(t => pf.forEach((s, i) => { const k = ((t * .03 + i / pf.length) % 1); s.position.set(vx + k * 160, 360 + k * 300, vz + Math.sin(i) * 40); s.scale.setScalar(80 + k * 260); }));
+  }
+  if (TH.boats) {   // small boats cruising up and down the water (scenery – no collision)
+    const bm = [std(0xf6f6f4, .4, .1), std(0xd23b2f, .5, .1)], boats = [];
+    for (let i = 0; i < Math.round((Z0 - ZEND) / 160); i++) { const b = new THREE.Group(); b.add(boxMesh(3.4, 1.4, 9, 0, .6, 0, bm[i % 2])); b.add(boxMesh(2.6, 1.6, 3, 0, 2, 1.2, bm[0])); group.add(b);
+      boats.push({ b, z: Z0 - R() * (Z0 - ZEND), off: (R() - .5) * halfW * 1.3, v: (R() < .5 ? -1 : 1) * (5 + R() * 5) }); }
+    const wake = new THREE.SpriteMaterial({ map: puffTex, color: 0xffffff, transparent: true, opacity: .5, depthWrite: false }); disposables.push(wake);
+    dyn.push(t => { for (const o of boats) { const z = Z0 - (((Z0 - o.z) + t * o.v) % (Z0 - ZEND) + (Z0 - ZEND)) % (Z0 - ZEND);
+      o.b.position.set(center(z) + o.off, .1 + Math.sin(t * 2 + o.off) * .15, z); o.b.rotation.y = o.v > 0 ? Math.PI : 0; } });
+  }
+  if (opts.fireworks) {   // night show over the water: bursts of coloured sparks
+    const N = 6, P = 70, pos = new Float32Array(N * P * 3), col = new Float32Array(N * P * 3), vel = [];
+    const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('color', new THREE.BufferAttribute(col, 3)); disposables.push(pg);
+    const pm = new THREE.PointsMaterial({ size: 3.2, map: puffTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); disposables.push(pm);
+    const pts = new THREE.Points(pg, pm); pts.frustumCulled = false; group.add(pts);
+    const bursts = []; for (let b = 0; b < N; b++) { bursts.push({ t0: -99, c: new THREE.Vector3() }); for (let i = 0; i < P; i++) { const a = R() * 6.28, e = Math.acos(2 * R() - 1); vel.push(new THREE.Vector3(Math.sin(e) * Math.cos(a), Math.cos(e), Math.sin(e) * Math.sin(a)).multiplyScalar(22 + R() * 8)); } }
+    const PAL = [[3, .6, .4], [.5, 2.5, .8], [.6, 1, 3], [3, 2.4, .5], [2.6, .6, 2.6], [3, 3, 3]];
+    let next = 0;
+    dyn.push(t => { if (!t) return;
+      if (t > next) { next = t + .7 + Math.random() * .9; const b = bursts[(Math.random() * N) | 0], zc = (opts.camZ ?? Z0) - 160 - Math.random() * 260;
+        b.t0 = t; b.c.set(center(zc) + (Math.random() - .5) * halfW * 2.4, 95 + Math.random() * 60, zc); b.col = PAL[(Math.random() * PAL.length) | 0]; }
+      bursts.forEach((b, bi) => { const age = t - b.t0, fade = Math.max(0, 1 - age / 2.2);
+        for (let i = 0; i < P; i++) { const k = (bi * P + i) * 3, v = vel[bi * P + i], s = Math.min(age, 2.2) * (1 - Math.min(age, 2.2) * .18);
+          pos[k] = b.c.x + v.x * s; pos[k + 1] = b.c.y + v.y * s - age * age * 3; pos[k + 2] = b.c.z + v.z * s;
+          const cc = b.col || PAL[0]; col[k] = cc[0] * fade; col[k + 1] = cc[1] * fade; col[k + 2] = cc[2] * fade; } });
+      pg.attributes.position.needsUpdate = true; pg.attributes.color.needsUpdate = true; });
+  }
+
   /* ---------- merge building geometry: one draw call per facade style ---------- */
   const mk = (G, mat) => { if (!G.p.length) return; const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(G.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(G.u, 2));
@@ -333,7 +440,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   /* ---------- palms, dunes, ferris wheel ---------- */
   if (TH.palms) {
     const palms = []; for (let z = Z0; z > ZEND; z -= 18) for (const s of [-1, 1]) if (!STREETS.some(q => Math.abs(q - z) < 14)) palms.push([center(z) + s * (halfW + 4), z, 7 + R() * 5, R() * 6]);
-    if (TH.sea) for (let z = Z0; z > ZEND - 200; z -= 22) palms.push([TH.sea * (seaEdge + 4 + R() * 8), z, 8 + R() * 6, R() * 6]);
+    if (TH.sea) for (let z = Z0; z > ZEND - 200; z -= 22) for (const sd of TH.isle ? [-1, 1] : [TH.sea]) palms.push([sd * (seaEdge + 4 + R() * 8), z, 8 + R() * 6, R() * 6]);
     if (!plantTrees(group, 'Palm', palms.map(a => [a[0], a[1], a[2] + 1.5, a[3], (a[3] / 6) % 1]), { snow, disposables })) {
     instanced(new THREE.CylinderGeometry(.25, .4, 1, 6).translate(0, .5, 0), std(0x6b4f33, .9), palms, (a, d) => { d.position.set(a[0], 0, a[1]); d.scale.set(1, a[2], 1); d.rotation.set(0, 0, (a[3] - 3) * .03); });
     const leaf = new THREE.ConeGeometry(3.6, 2.4, 7, 1, true).rotateX(Math.PI);
@@ -418,7 +525,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   }
 
   /* ---------- far skyline ---------- */
-  const far = []; for (let i = 0, n = Math.round(span / 9); i < n; i++) { const s = R() < .5 ? -1 : 1; if (TH.sea === s) continue; const x = s * (290 + R() * 650), z = top - 50 - R() * span;
+  const far = []; for (let i = 0, n = Math.round(span / 9); i < n; i++) { const s = R() < .5 ? -1 : 1; if (TH.sea === s || TH.isle) continue; const x = s * (290 + R() * 650), z = top - 50 - R() * span;
     far.push([x, z, 18 + R() * 30, TH.sky[0] + R() ** 2 * (TH.sky[1] - TH.sky[0]), 18 + R() * 30]); }
   if (TH.mountains) {
     const peaks = []; for (let i = 0; i < 70; i++) { const s2 = R() < .5 ? -1 : 1; const r = 140 + R() * 220; peaks.push([s2 * (r + 280 + R() * 560), top - R() * span, r, 220 + R() * 420]); }   // the whole base stays outside the flight corridor
@@ -439,10 +546,10 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   instanced(new THREE.BoxGeometry(4.4, .35, .9), glow(3.2, 2.3, 1.3), lamps, (a, d) => d.position.set(a[0] + a[2] * 2.2, 8.9, a[1]), false);
   const deco = decorate({ group, R, faces, center, halfW, Z0, ZEND, streets: STREETS, trees: !TH.palms && !TH.containers, snow, shafts: opts.shafts });
   disposables.push(deco);
-  const cars = [], lanes = [-.82, -.6, -.36, .36, .6, .82].map(f => f * halfW);
+  const cars = [], lanes = TH.water ? [] : [-.82, -.6, -.36, .36, .6, .82].map(f => f * halfW);
   for (const l of lanes) { const n = Math.round((Z0 - ZEND) / 70), v = 12 + R() * 9, gap = (Z0 - ZEND) / n;
     for (let i = 0; i < n; i++) cars.push({ ax: 'z', l, z: Z0 - (i + R() * .5) * gap, dir: l < 0 ? 1 : -1, v: v * (.95 + R() * .1) }); }
-  for (const zs of STREETS) for (const lo of [-5, 5]) { const v = 11 + R() * 8; for (let i = 0; i < 7; i++) cars.push({ ax: 'x', l: zs + lo, z: -260 + (i + R() * .5) * 75, dir: lo < 0 ? 1 : -1, v }); }
+  if (!TH.water) for (const zs of STREETS) for (const lo of [-5, 5]) { const v = 11 + R() * 8; for (let i = 0; i < 7; i++) cars.push({ ax: 'x', l: zs + lo, z: -260 + (i + R() * .5) * 75, dir: lo < 0 ? 1 : -1, v }); }
   const pal = [0xf2f2f2, 0x1d1d22, 0x8a8f96, 0xb3262b, 0x24477a, 0xd9b21d, 0x3e5e46, 0xe8e2d6];
   const fleet = hasVehicles() ? makeFleet(cars.length, R, i => snow && i % 3 === 0 ? 0xf4f4f4 : pal[i % pal.length]) : null;
   if (fleet) { group.add(fleet.group); disposables.push(fleet); }
@@ -453,6 +560,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   const poolG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2); disposables.push(poolG);
   const carPools = new THREE.InstancedMesh(poolG, poolMaterial(), cars.length); carPools.frustumCulled = false; carPools.renderOrder = 2; group.add(carPools);
   function update(dt, t, cam, plane) {
+    if (cam) opts.camZ = cam.position.z;
     if (rabbit) { const k = Math.floor(t * 18) % (rabbitZ.length + 6);
       rabbitZ.forEach((z, i) => { dmy.position.set(0, 1.6, z); dmy.rotation.set(0, 0, 0); dmy.scale.setScalar(i === k ? 1.4 : 0); dmy.updateMatrix(); rabbit.setMatrixAt(i, dmy.matrix); });
       rabbit.instanceMatrix.needsUpdate = true; }
@@ -463,7 +571,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
       let x, zz;
       if (c.ax === 'x') { if (c.z > 270) c.z = -270; if (c.z < -270) c.z = 270; x = c.z; zz = c.l; hv.set(c.dir, 0, 0); }
       else { if (c.z < ZEND) c.z = Z0; if (c.z > Z0) c.z = ZEND; x = center(c.z) + c.l; zz = c.z; hv.set(-slope(c.z) * c.dir, 0, c.dir).normalize(); }
-      const hidden = (c.ax === 'x' && TH.sea && x * TH.sea > seaEdge - 4) || avenueBoxes.some(b => b.min.y < 3 && x > b.min.x - 3 && x < b.max.x + 3 && zz > b.min.z - 4 && zz < b.max.z + 4);
+      const hidden = (c.ax === 'x' && TH.sea && (TH.isle ? Math.abs(x) : x * TH.sea) > seaEdge - 4) || avenueBoxes.some(b => b.min.y < 3 && x > b.min.x - 3 && x < b.max.x + 3 && zz > b.min.z - 4 && zz < b.max.z + 4);
       dmy.position.set(x + hv.x * 9, .13, zz + hv.z * 9); dmy.rotation.set(0, Math.atan2(hv.x, hv.z), 0); dmy.scale.set(hidden ? 0 : 6, 1, hidden ? 0 : 14); dmy.updateMatrix(); carPools.setMatrixAt(i, dmy.matrix);
       if (fleet) { fleet.set(i, x, zz, Math.atan2(hv.x, hv.z), !hidden); continue; }
       dmy.position.set(x, 0, zz); dmy.rotation.set(0, Math.atan2(hv.x, hv.z), 0); dmy.scale.setScalar(hidden ? 0 : 1); dmy.updateMatrix(); bodies.setMatrixAt(i, dmy.matrix);
