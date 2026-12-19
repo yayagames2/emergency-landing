@@ -125,7 +125,37 @@ const EN = {
   // street signs
   'קפה ענן': 'CLOUD CAFE', 'פיצה 24': 'PIZZA 24', 'בורגר בר': 'BURGER BAR', 'מוזיקה חיה': 'LIVE MUSIC', 'סושי': 'SUSHI', 'מלון הים': 'SEA HOTEL',
   'גלידה': 'GELATO', 'שוק לילה': 'NIGHT MARKET', 'ברוכים הבאים': 'WELCOME', 'טיסה בטוחה': 'FLY SAFE',
-  'מדפים': 'Flaps', 'מהירות עד 128 קשר': 'Speed up to 128 kt'
+  'מדפים': 'Flaps', 'מהירות עד 128 קשר': 'Speed up to 128 kt',
+  // ----- 1.5.0 gameplay & feel
+  "לגשת שוב ↺": "Go around ↺",
+  "● הילוך חוזר": "● REPLAY",
+  "📸 צלם": "📸 Photo",
+  "דלג ›": "Skip ›",
+  "✓ נשמר": "✓ Saved",
+  "גישה לא יציבה – לגשת שוב!": "Unstable approach – go around!",
+  "מגדל: גישה חוזרת מאושרת. טפס, הקף את השדה ונסה שוב.": "Tower: go-around approved. Climb, circle the field and try again.",
+  "כאן הקברניט. ביצענו גישה חוזרת – זה נוהל רגיל ובטוח. אנחנו מנסים שוב.": "This is your captain. We did a go-around – a normal, safe procedure. We are trying again.",
+  "קברניט: ": "Captain: ",
+  "מגדל: דווח על להקת ציפורים בהמשך הנתיב. לטפס מעליה או להמשיך?": "Tower: a flock of birds is reported ahead. Climb over it or continue?",
+  "לטפס מעל ": "Climb above ",
+  "להמשיך": "Continue",
+  "להאיץ": "Speed up",
+  "מגדל: מאשר טיפוס. היה מעל ": "Tower: climb approved. Be above ",
+  " מטר כשתגיע אליהן.": " m when you reach them.",
+  "מגדל: הבנתי, המשך בזהירות.": "Tower: copy, continue with care.",
+  "מגדל: יפה! עברת מעל הלהקה.": "Tower: nice! You passed over the flock.",
+  "מגדל: חזית סערה מתקרבת לשדה. להאיץ ולהקדים אותה (דלק כפול), או להמשיך כרגיל ולנחות בתוכה?": "Tower: a storm front is moving toward the field. Speed up and beat it (double fuel burn), or continue and land in it?",
+  "מגדל: מאשר האצה. שים לב לדלק.": "Tower: speed-up approved. Watch your fuel.",
+  "מגדל: הסערה בדרך. רוח חזקה וגשם בגישה.": "Tower: the storm is coming. Strong wind and rain on the approach.",
+  "גבירותיי ורבותיי, כאן הקברניט. אנחנו בדרך לנחיתה על נושאת מטוסים – נא להדק חגורות.": "Ladies and gentlemen, this is your captain. We are heading for a carrier landing – please fasten your seatbelts.",
+  "גבירותיי ורבותיי, כאן הקברניט. אנחנו מתחילים בגישה למסלול. נא להדק חגורות ולהישאר במקומות.": "Ladies and gentlemen, this is your captain. We are starting our approach. Please fasten your seatbelts and stay seated.",
+  "כאן הקברניט. יש לנו תקלה ואנחנו מטפלים בה. נא להישאר במקומות עם חגורות מהודקות.": "This is your captain. We have a problem and we are handling it. Please stay seated with your seatbelts fastened.",
+  "גבירותיי ורבותיי, ברוכים הבאים. תודה על הסבלנות – ותודה על מחיאות הכפיים!": "Ladies and gentlemen, welcome. Thank you for your patience – and for the applause!",
+  "גבירותיי ורבותיי, נחתנו בשלום. נא להישאר במקומות עד לעצירה מלאה.": "Ladies and gentlemen, we have landed safely. Please stay seated until we come to a full stop.",
+  "המסך הקטן מימין מראה את קו הגישה: הבא את המעוין לאמצע הצלב": "The small screen on the right shows the approach path: bring the diamonds to the middle of the cross",
+  "הגישה לא טובה? לחץ \"לגשת שוב\" – עדיף לנסות שוב מאשר להתרסק": "Bad approach? Press \"Go around\" – better to try again than to crash",
+  "גישות חוזרות": "Go-arounds",
+  "החלטות נכונות": "Good calls"
 };
 const DICTS = { en: EN };
 export const LANGS = [['he', 'עברית'], ['en', 'English']];

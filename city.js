@@ -9,6 +9,13 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import { hasVehicles, makeFleet } from './vehicles.js';
 
+// ground haze: on top of the normal distance fog, air close to the ground is thicker, so streets far away
+// sink into a soft haze while rooftops stay crisp. Works for every built-in material.
+THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying float vFogY;\n#endif';
+THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z; vFogY = cameraPosition.y + ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).y;\n#endif';
+THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; varying float vFogDepth; varying float vFogY;\n #ifdef FOG_EXP2\n  uniform float fogDensity;\n #else\n  uniform float fogNear; uniform float fogFar;\n #endif\n#endif';
+THREE.ShaderChunk.fog_fragment = '#ifdef USE_FOG\n #ifdef FOG_EXP2\n  float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );\n #else\n  float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );\n #endif\n float hz = exp( - max( vFogY, 0.0 ) / 42.0 ) * smoothstep( fogNear * 0.12, fogFar * 0.8, vFogDepth ) * 0.5;\n fogFactor = clamp( fogFactor + hz * ( 1.0 - fogFactor ), 0.0, 1.0 );\n gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );\n#endif';
+
 export const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const SUN_DIR = new THREE.Vector3(-0.25, 0.25, -1).normalize();   // changes with the atmosphere
 
@@ -306,13 +313,25 @@ export function setupGraphics(renderer, scene, cam) {
   composer.addPass(bloom); composer.addPass(new OutputPass());
   // cinematic finish: colour grade, soft vignette, a touch of lens fringing and film grain
   const grade = new ShaderPass({
-    uniforms: { tDiffuse: { value: null }, time: { value: 0 }, gain: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: new THREE.Vector3() }, vig: { value: .55 }, ca: { value: .012 } },
+    uniforms: { tDiffuse: { value: null }, time: { value: 0 }, gain: { value: new THREE.Vector3(1, 1, 1) }, lift: { value: new THREE.Vector3() }, vig: { value: .5 }, ca: { value: .004 },
+      con: { value: 1.08 }, sat: { value: 1.1 }, tSh: { value: new THREE.Vector3(.02, .03, .06) }, tHi: { value: new THREE.Vector3(.05, .03, 0) },
+      speed: { value: 0 }, asp: { value: 1 }, h0: { value: new THREE.Vector4(-9, -9, 0, 0) }, h1: { value: new THREE.Vector4(-9, -9, 0, 0) } },
     vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D tDiffuse;uniform float time,vig,ca;uniform vec3 gain,lift;varying vec2 vUv;
+    fragmentShader: `uniform sampler2D tDiffuse;uniform float time,vig,ca,con,sat,speed,asp;uniform vec3 gain,lift,tSh,tHi;uniform vec4 h0,h1;varying vec2 vUv;
       float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-      void main(){vec2 d=vUv-.5;float r=dot(d,d);
-        vec3 c=vec3(texture2D(tDiffuse,vUv+d*ca*r*4.).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-d*ca*r*4.).b);
+      // hot exhaust: the air behind an engine wobbles (x,y = screen point, z = radius, w = strength)
+      vec2 haze(vec2 uv,vec4 h){vec2 q=(uv-h.xy)*vec2(asp,1.);float f=h.w*smoothstep(h.z,0.,length(q))*smoothstep(-.02,.05,h.y-uv.y+h.z*.3);
+        return vec2(sin(uv.y*260.-time*21.)+sin(uv.y*143.+uv.x*90.-time*13.),cos(uv.x*230.+time*17.))*.0016*f;}
+      void main(){vec2 uv=vUv+haze(vUv,h0)+haze(vUv,h1);vec2 d=uv-.5;float r=dot(d,d);
+        vec3 c=vec3(texture2D(tDiffuse,uv+d*ca*r*4.).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-d*ca*r*4.).b);
+        // speed: the edges of the picture streak toward the centre
+        float sb=speed*smoothstep(.06,.32,r);
+        if(sb>.01){vec3 a=vec3(0.);for(int i=1;i<=5;i++)a+=texture2D(tDiffuse,uv-d*float(i)*.022*speed).rgb;c=mix(c,a/5.,sb);}
         c=c*gain+lift*(1.-c);
+        // filmic contrast + saturation + cool shadows / warm highlights
+        float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);
+        c=clamp((c-.5)*con+.5,0.,1.);l=dot(c,vec3(.2126,.7152,.0722));
+        c+=tSh*(1.-smoothstep(0.,.45,l))+tHi*smoothstep(.55,1.,l);
         c*=1.-vig*smoothstep(.12,.62,r*1.6);
         c+=(rnd(vUv*vec2(1311.,977.)+fract(time))-.5)*.022;
         gl_FragColor=vec4(c,1.);}`
@@ -330,6 +349,42 @@ export function setupGraphics(renderer, scene, cam) {
     new THREE.MeshBasicMaterial({ map: cloudTex[i], transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     m.renderOrder = 4; scene.add(m); return m; });
   let ceil = 105;
+
+  const reflRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType }), mirror = new THREE.PerspectiveCamera(), reflM = new THREE.Matrix4();
+  const waterMats = new Set(), WATER_Y = .06, clipUp = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y + .02)];
+  const reflU = { tRefl: { value: reflRT.texture }, reflMat: { value: reflM }, reflOn: { value: 0 } };
+  const _wp = new THREE.Vector3(), _wd = new THREE.Vector3(), _wu = new THREE.Vector3();
+  function makeWater(m) {
+    if (m.userData.water) return; m.userData.water = true; waterMats.add(m);
+    m.metalness = 0; m.roughness = .05; m.envMapIntensity = 1.1; m.normalScale.set(.45, .45);
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, reflU);
+      sh.vertexShader = 'uniform mat4 reflMat;\nvarying vec4 vRefl;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvRefl = reflMat * modelMatrix * vec4( transformed, 1.0 );');
+      sh.fragmentShader = 'uniform sampler2D tRefl;\nuniform float reflOn;\nvarying vec4 vRefl;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
+        `{ vec2 ruv = vRefl.xy / vRefl.w + normal.xy * .045;
+           vec3 rc = texture2D( tRefl, ruv ).rgb;
+           float fr = pow( 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), 4.0 );
+           outgoingLight = mix( outgoingLight, rc * .92 + outgoingLight * .08, reflOn * clamp( .28 + fr * .7, 0.0, .9 ) ); }
+         #include <opaque_fragment>`);
+    };
+    m.needsUpdate = true;
+  }
+  function renderMirror() {
+    // only when some water is actually on screen in this level and the camera is not far above it
+    let any = false; for (const m of waterMats) if (m.userData.live) { any = true; break; }
+    reflU.reflOn.value = any && Q >= 2 ? 1 : 0; if (!reflU.reflOn.value) return;
+    cam.getWorldPosition(_wp); cam.getWorldDirection(_wd); _wu.set(0, 1, 0).applyQuaternion(cam.quaternion);
+    mirror.position.set(_wp.x, 2 * WATER_Y - _wp.y, _wp.z); mirror.up.set(_wu.x, -_wu.y, _wu.z);
+    mirror.lookAt(_wp.x + _wd.x, 2 * WATER_Y - (_wp.y + _wd.y), _wp.z + _wd.z);
+    mirror.projectionMatrix.copy(cam.projectionMatrix); mirror.updateMatrixWorld(); mirror.matrixWorldInverse.copy(mirror.matrixWorld).invert();
+    reflM.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(mirror.projectionMatrix).multiply(mirror.matrixWorldInverse);
+    for (const m of waterMats) m.visible = false;
+    const sh = renderer.shadowMap.autoUpdate, cp = renderer.clippingPlanes, rtOld = renderer.getRenderTarget(), cl = clouds.map(c => c.visible);
+    renderer.shadowMap.autoUpdate = false; renderer.clippingPlanes = clipUp; clouds.forEach(c => c.visible = false);
+    renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, mirror);
+    renderer.setRenderTarget(rtOld); renderer.clippingPlanes = cp; renderer.shadowMap.autoUpdate = sh; clouds.forEach((c, i) => c.visible = cl[i]);
+    for (const m of waterMats) m.visible = true;
+  }
 
   let Q = 2, A = ATMOS.sunset, envTex = null, flash = 0, nextBolt = 5;
   const size = () => { const pr = Q >= 2 ? Math.min(devicePixelRatio, 1.75) : Q === 1 ? Math.min(devicePixelRatio, 1.3) : 1;
@@ -350,11 +405,17 @@ export function setupGraphics(renderer, scene, cam) {
     hemi.color.set(A.hemi[0]); hemi.groundColor.set(A.hemi[1]); hemi.intensity = A.hemi[2];
     renderer.toneMappingExposure = A.exp; bloom.strength = A.bloom;
     grade.uniforms.gain.value.set(...A.grade[0]); grade.uniforms.lift.value.set(...A.grade[1]);
+    { const night = A.win >= 2, L = A.look || {}; const u = grade.uniforms;
+      u.con.value = L.con ?? (night ? 1.12 : A.rain || A.snow ? 1.03 : 1.09); u.sat.value = L.sat ?? (A.rain ? .92 : A.snow ? .95 : night ? 1.05 : 1.12);
+      const fc = new THREE.Color(A.fog[0]), sc = new THREE.Color(A.sun[0]);
+      u.tSh.value.set(.03 + fc.r * .0, .035, .07).multiplyScalar(night ? 1.2 : .8); u.tHi.value.set(sc.r * .06, sc.g * .035, sc.b * .01).multiplyScalar(A.rain || A.snow ? .3 : 1); }
     clouds.forEach((c, i) => { c.material.color.set(A.cloud[0]).multiplyScalar(i ? 1 : .78); c.material.opacity = A.cloud[1] * (i ? .9 : .75); });
     for (const m of Object.values(MATS)) m.emissiveIntensity = A.win;
     sunS.visible = !!A.disc; if (A.disc) { sunS.material.color.setRGB(...A.disc[0]); sunS.scale.set(A.disc[1], A.disc[1], 1); }
-    rain.visible = !!A.rain; snow.visible = !!A.snow;
+    rain.visible = !!A.rain; snow.visible = !!A.snow; stormK = 0;
   }
+  let stormK = 0;
+  const _fc = new THREE.Color(), _sc = new THREE.Color(0x4a525e);
   setAtmo('sunset');
 
   let fAcc = 0, fN = 0, lastT = performance.now();
@@ -364,6 +425,22 @@ export function setupGraphics(renderer, scene, cam) {
     get quality() { return Q; },
     setCeil(c) { ceil = c; },
     fogDefault() { scene.fog.near = A.fog[1]; scene.fog.far = A.fog[2]; },
+    // a storm front rolling in mid-flight: 0 = the level's own weather, 1 = full storm (fog, rain, lightning, darker light)
+    storm(k) {
+      stormK = Math.max(0, Math.min(1, k)); const e = stormK * stormK * (3 - 2 * stormK);
+      scene.fog.near = A.fog[1] + (Math.min(A.fog[1], 70) - A.fog[1]) * e; scene.fog.far = A.fog[2] + (Math.min(A.fog[2], 420) - A.fog[2]) * e;
+      _fc.set(A.fog[0]).lerp(_sc, e * (A.win >= 2 ? .3 : .85)); scene.fog.color.copy(_fc);
+      sun.intensity = A.sun[1] * (1 - .6 * e); if (!flash) hemi.intensity = A.hemi[2] * (1 - .3 * e);
+      rain.visible = !!A.rain || stormK > .15;
+    },
+    get stormK() { return stormK; },
+    // water: turn a level's water material into a reflective surface; call after building a level
+    water(root) { for (const m of waterMats) m.userData.live = false;
+      root.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Water') { makeWater(o.material); o.material.userData.live = true; } });
+      for (const m of waterMats) if (!m.userData.live) waterMats.delete(m); },
+    // camera effects driven by the game: speed 0..1, and up to two hot-exhaust points in screen space
+    fx(speed, a, b, asp) { const u = grade.uniforms; u.speed.value = speed; u.asp.value = asp;
+      if (a) u.h0.value.copy(a); else u.h0.value.set(-9, -9, 0, 0); if (b) u.h1.value.copy(b); else u.h1.value.set(-9, -9, 0, 0); },
     follow(p) {
       sun.target.position.copy(p); sun.position.copy(p).addScaledVector(SUN_DIR, 750); sun.target.updateMatrixWorld();
       sunS.position.copy(cam.position).addScaledVector(SUN_DIR, 3300);
@@ -376,7 +453,7 @@ export function setupGraphics(renderer, scene, cam) {
     // weather + lightning; returns true on the frame a bolt strikes
     weather(dt, vel) {
       let bolt = false;
-      if (A.rain) {
+      if (A.rain || stormK > .15) {
         const cp = cam.position;
         for (let i = 0; i < RN; i++) {
           let oy = rainOff[i * 3 + 1] - 38 * dt; if (oy < -45) oy += 90; rainOff[i * 3 + 1] = oy;
@@ -399,11 +476,11 @@ export function setupGraphics(renderer, scene, cam) {
         }
         snowG.attributes.position.needsUpdate = true;
       }
-      if (A.lightning) {
+      if (A.lightning || stormK > .6) {
         nextBolt -= dt;
         if (nextBolt <= 0) { nextBolt = 4 + Math.random() * 7; flash = .35; bolt = true; }
         if (flash > 0) { flash -= dt; const f = flash > .25 || (flash > .1 && flash < .17) ? 1 : 0; hemi.intensity = A.hemi[2] + f * 3.5; renderer.toneMappingExposure = A.exp + f * .6; }
-        else { hemi.intensity = A.hemi[2]; renderer.toneMappingExposure = A.exp; }
+        else { hemi.intensity = A.hemi[2] * (1 - .3 * stormK * stormK * (3 - 2 * stormK)); renderer.toneMappingExposure = A.exp; }
       }
       return bolt;
     },
@@ -411,6 +488,7 @@ export function setupGraphics(renderer, scene, cam) {
       const now = performance.now();
       if (measure) { fAcc += now - lastT; fN++; if (fAcc > 3000) { const fps = fN * 1000 / fAcc; if (fps < 33 && Q > 0) setQ(Q - 1); fAcc = 0; fN = 0; } }
       lastT = now;
+      renderMirror();
       if (Q >= 2) composer.render(); else renderer.render(scene, cam);
     }
   };

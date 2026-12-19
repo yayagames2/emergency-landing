@@ -121,8 +121,8 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
       for (let i = 0; i < 900; i++) { const px = R() * 256, py = R() * 256, rr = 3 + R() * 14, g = x.createRadialGradient(px - rr * .3, py - rr * .3, 0, px, py, rr);
         g.addColorStop(0, 'rgba(160,160,255,.5)'); g.addColorStop(1, 'rgba(100,100,255,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(px, py, rr * 1.8, rr * .6, 0, 0, 7); x.fill(); } }
     const wn = new THREE.CanvasTexture(wc); wn.wrapS = wn.wrapT = THREE.RepeatWrapping; wn.repeat.set(60, 140);
-    const wm = new THREE.MeshStandardMaterial({ color: snow ? 0x405060 : 0x123c58, roughness: .06, metalness: .55, normalMap: wn, normalScale: new THREE.Vector2(.6, .6), envMapIntensity: 1.8 });
-    disposables.push(wn, wm); opts.waterTex = wn; opts.seaMat = wm; return wm;
+    const wm = new THREE.MeshStandardMaterial({ color: snow ? 0x2c3e4c : 0x0a2a3c, roughness: .05, metalness: 0, normalMap: wn, normalScale: new THREE.Vector2(.6, .6), envMapIntensity: 1.8 });
+    wm.name = 'Water'; disposables.push(wn, wm); opts.waterTex = wn; opts.seaMat = wm; return wm;
   }
   /* ---------- buildings ---------- */
   const geo = {}; for (const s of TH.styles) geo[s] = { p: [], n: [], u: [] };

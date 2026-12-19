@@ -147,6 +147,28 @@ export class Sound {
   }
   ring() { this.tone({ f0: 988, dur: .12, gain: .1, type: 'triangle' }); this.tone({ f0: 1480, dur: .25, gain: .1, type: 'triangle', at: .07 }); }
   achieve() { [784, 988, 1175, 1568].forEach((f, i) => this.tone({ f0: f, dur: .35, gain: .09, type: 'triangle', at: i * .09 })); }
+  // cabin chime before the captain speaks
+  chime() { this.tone({ f0: 784, dur: .9, gain: .12, type: 'sine' }); this.tone({ f0: 587, dur: 1.3, gain: .12, type: 'sine', at: .45 }); }
+  // passengers: a crowd "oooh" – several voices through vowel formants
+  gasp(k = 1) {
+    const c = this.ctx; if (!c) return; const t0 = c.currentTime;
+    for (let i = 0; i < 7; i++) {
+      const t = t0 + Math.random() * .12, o = c.createOscillator(), f1 = c.createBiquadFilter(), f2 = c.createBiquadFilter(), g = c.createGain(), base = 170 + Math.random() * 190;
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(base * 1.25, t); o.frequency.exponentialRampToValueAtTime(base * .8, t + 1.1);
+      f1.type = 'bandpass'; f1.frequency.value = 420 + Math.random() * 90; f1.Q.value = 6; f2.type = 'bandpass'; f2.frequency.value = 820 + Math.random() * 120; f2.Q.value = 7;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.05 * k, t + .12); g.gain.exponentialRampToValueAtTime(.001, t + 1.2);
+      o.connect(f1).connect(g); o.connect(f2).connect(g); g.connect(this.master); o.start(t); o.stop(t + 1.3);
+    }
+  }
+  // passengers clapping (and whistling on a perfect landing)
+  applause(k = 1, cheer = false) {
+    const c = this.ctx; if (!c) return; const t0 = c.currentTime + .25, dur = 2.8 + k * 1.6, n = Math.round(60 + k * 160);
+    for (let i = 0; i < n; i++) {
+      const at = Math.random() * dur, fade = Math.min(1, (dur - at) / 1.2) * Math.min(1, at / .4);
+      this.burst({ dur: .05 + Math.random() * .04, f0: 1400 + Math.random() * 1600, f1: 900 + Math.random() * 600, q: 1.2, gain: (.06 + Math.random() * .08) * fade, pan: Math.random() * 1.6 - .8, at: .25 + at });
+    }
+    if (cheer) for (let i = 0; i < 3; i++) { const at = .5 + i * .7 + Math.random() * .3, f = 1800 + Math.random() * 600; this.tone({ f0: f, f1: f * 1.5, dur: .35, gain: .05, at }); this.tone({ f0: f * 1.5, f1: f * .9, dur: .4, gain: .05, at: at + .35 }); }
+  }
   coin() { this.tone({ f0: 1320, dur: .08, gain: .08, type: 'square' }); this.tone({ f0: 1760, dur: .18, gain: .08, type: 'square', at: .06 }); }
   radio() { this.burst({ dur: .18, f0: 2200, f1: 1600, q: 3, gain: .12 }); this.burst({ dur: .12, f0: 1800, f1: 1400, q: 3, gain: .08, at: .2 }); }
   alarmOnce() { [0, .25, .5].forEach(a => { this.tone({ f0: 880, dur: .12, gain: .12, type: 'square', at: a }); this.tone({ f0: 660, dur: .1, gain: .1, type: 'square', at: a + .12 }); }); }
