@@ -5,10 +5,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>נחיתת חירום</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="modulepreload" href="./three/build/three.module.js">
+<link rel="modulepreload" href="./three/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="./three/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="./three/examples/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="./three/examples/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="city.js">
+<link rel="modulepreload" href="gen.js">
+<link rel="modulepreload" href="i18n.js">
+<link rel="modulepreload" href="title.js">
+<link rel="modulepreload" href="audio.js">
+<link rel="modulepreload" href="street.js">
+<link rel="modulepreload" href="vehicles.js">
+<link rel="modulepreload" href="landmarks.js">
+<link rel="modulepreload" href="life.js">
+<link rel="modulepreload" href="train.js">
+<link rel="modulepreload" href="meta.js">
+<link rel="modulepreload" href="career.js">
+<link rel="preload" href="plane_v2.glb" as="fetch" crossorigin>
+<link rel="preload" href="city_sunset_v1.glb" as="fetch" crossorigin>
 <meta name="theme-color" content="#121a38">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Rubik:ital,wght@0,400;0,500;0,700;0,800;0,900;1,900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gveret+Levin&family=Rubik:ital,wght@0,400;0,500;0,700;0,800;0,900;1,900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE: tense, cinematic arcade – a cockpit at sunset
    IDEA: the instrument glare of an airliner HUD over a burning-sky city
@@ -142,6 +161,12 @@ html,body{margin:0;height:100%;font-feature-settings:'tnum';overflow:hidden;back
 .hl{outline:3px solid #ffc93c!important;outline-offset:4px;animation:hlP 1s ease-in-out infinite}@keyframes hlP{50%{outline-color:#ffc93c00}}
 #wsCv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 #cloudFx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center,#f4f6faee 0%,#e9edf3f5 60%,#dfe4ebff 100%)}
+#intro{position:fixed;inset:0;z-index:40;background:#000;display:flex;align-items:center;justify-content:center}
+#intro{transition:opacity .55s ease}#intro.out{opacity:0;pointer-events:none}#intro.out #introSkip{opacity:0}
+#intro video{width:100%;height:100%;object-fit:contain;background:#000;transform-origin:50% 50%;transition:transform 1.25s cubic-bezier(.45,0,.25,1)}
+.softIn{animation:softIn .9s ease both}@keyframes softIn{from{opacity:0}to{opacity:1}}
+#introSkip{position:absolute;right:calc(max(14px,env(safe-area-inset-right)) + 6px);bottom:calc(max(14px,env(safe-area-inset-bottom)) + 10px);padding:10px 20px;border-radius:14px;border:2px solid #fff8;background:#0008;color:#fff;font:800 17px Rubik,sans-serif}
+#introWait{position:absolute;left:50%;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 18px);transform:translateX(-50%);color:#fff;font:700 15px Rubik,sans-serif;background:#0008;padding:6px 14px;border-radius:10px}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:30;transition:opacity .5s}#fade.on{opacity:1}
 #rp{position:fixed;left:0;right:0;top:calc(max(10px,env(safe-area-inset-top)) + 8px);z-index:20;display:flex;justify-content:space-between;align-items:center;padding:0 12px;pointer-events:none}
 #rp .rpT{font:900 15px Rubik,sans-serif;color:#ff5a4a;background:#000a;border-radius:10px;padding:4px 10px;animation:gearBlink 1s steps(2) infinite}#rp div{display:flex;gap:8px;pointer-events:auto}#rp .btn{min-height:0;padding:8px 14px;font-size:14px}
@@ -333,6 +358,7 @@ button.rank{cursor:pointer;text-align:start}button.rank:active{transform:scale(.
 <button id="gaB" class="hide">לגשת שוב ↺</button>
 <canvas id="ils" class="hide" width="180" height="180" aria-hidden="true"></canvas>
 <div id="fade"></div>
+<div id="intro" class="hide"><video id="introV" playsinline preload="none"></video><button id="introSkip">Skip ›</button><div id="introWait" class="hide">טוען…</div></div>
 <canvas id="wsCv" class="hide" aria-hidden="true"></canvas><div id="cloudFx" aria-hidden="true"></div>
 <div id="rp" class="hide"><span class="rpT">● הילוך חוזר</span><div><button class="btn alt" id="rpPhoto">📸 צלם</button><button class="btn" id="rpSkip">דלג ›</button></div></div>
 <div id="emg" class="hide" role="alert"><div class="eh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z" fill="#ff4f45"/><path d="M12 10v5M12 18v.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><b></b></div><p></p><ol id="emgList" class="hide"></ol><div class="et"><i id="emgTime"></i></div><div class="eb"><i id="emgBar"></i></div></div>
@@ -361,7 +387,7 @@ button.rank{cursor:pointer;text-align:start}button.rank:active{transform:scale(.
     <button class="pill rank" id="careerB" aria-label="הקריירה שלי"><span id="rankIns"></span><span><b id="rankName">צוער</b><small id="rankStars">רמה 1</small><i class="xpb"><i id="rankXp"></i></i></span></button>
     <div class="mm-topr"><span class="pill coins" id="coinTxt"><svg viewBox="0 0 24 24" aria-hidden="true" class="ci"><circle cx="12" cy="12" r="10" fill="#ffc93c" stroke="#b07a10" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#b07a10" stroke-width="1.6"/></svg><span>0</span></span><button class="iconb" id="setB" aria-label="הגדרות"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
   </header>
-  <div class="logo" id="logoBox"><div class="l0">מנוע 1 בוער</div><h1 class="l1">נחיתת<span>חירום</span></h1><svg class="sw" viewBox="0 0 420 34" aria-hidden="true"><defs><linearGradient id="swg" x1="0" x2="1"><stop offset="0" stop-color="#ff5a1f" stop-opacity="0"/><stop offset=".25" stop-color="#ff8a2e"/><stop offset="1" stop-color="#ffe08a"/></linearGradient></defs><path d="M12 24C110 30 230 28 318 14 350 9 378 7 404 9" fill="none" stroke="url(#swg)" stroke-width="7" stroke-linecap="round"/><path d="M394 4l14 5-14 5 3-5z" fill="#fff6d8"/></svg><div class="l3">EMERGENCY LANDING</div></div>
+  <div class="logo" id="logoBox"><div class="l0">מנוע 2 בוער</div><h1 class="l1">נחיתת<span>חירום</span></h1><svg class="sw" viewBox="0 0 420 34" aria-hidden="true"><defs><linearGradient id="swg" x1="0" x2="1"><stop offset="0" stop-color="#ff5a1f" stop-opacity="0"/><stop offset=".25" stop-color="#ff8a2e"/><stop offset="1" stop-color="#ffe08a"/></linearGradient></defs><path d="M12 24C110 30 230 28 318 14 350 9 378 7 404 9" fill="none" stroke="url(#swg)" stroke-width="7" stroke-linecap="round"/><path d="M394 4l14 5-14 5 3-5z" fill="#fff6d8"/></svg><div class="l3">EMERGENCY LANDING</div></div>
   <div id="loadBox"><div id="bar"><i></i></div><p id="load">טוען את העיר והמטוס…</p></div>
   <div id="menuMain" class="hide">
     <button class="play" id="playB"><span class="pt">שחק</span><small id="playSub">שלב 1</small></button>
@@ -407,7 +433,7 @@ button.rank{cursor:pointer;text-align:start}button.rank:active{transform:scale(.
   </div>
 </div>
 
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
 <script type="module">
 import {tr,LANG,LANGS,setLang} from './i18n.js';
 import * as THREE from 'three';
@@ -448,11 +474,17 @@ function resize(){gfx.size();cam.aspect=innerWidth/innerHeight;cam.fov=innerWidt
 addEventListener('resize',resize);resize();
 
 /* ---------- loading ---------- */
-const prog={a:0,b:0,c:0,d:0,e:0,f:0,g:0,h:0,x:0};const TOTAL=533484+1187564+578156+1395312+215068+153868+76300+43980;
-const setProg=()=>{const p=Math.min(1,(prog.a+prog.b+prog.c+prog.d+prog.e+prog.f+prog.g+prog.h)/TOTAL);$('bar').firstElementChild.style.width=(p*100)+'%';};
+const prog={a:0,b:0,c:0,d:0,e:0,f:0,g:0,h:0,x:0};const TOTAL=533484+1187564+578156+76300+43980;   // only what the first screen needs
+const setProg=()=>{const p=Math.min(1,(prog.a+prog.b+prog.c+prog.g+prog.h)/TOTAL);$('bar').firstElementChild.style.width=(p*100)+'%';};
 const loader=new GLTFLoader();
 // models are shipped as base64 text (.glb.txt) and decoded here
 async function load(url,k){
+  // the site ships plain binary .glb (smaller, nothing to decode); the Claude preview has only the .glb.txt copies
+  if(url.endsWith('.glb.txt')&&!load.noBin){try{const rb=await fetch(url.slice(0,-4));
+    if(rb.ok){const parts=[],rd=rb.body.getReader();let n=0;for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;prog[k]=n*1.33;setProg();}
+      const buf=new Uint8Array(n);let o=0;for(const p of parts){buf.set(p,o);o+=p.length;}
+      if(buf[0]===0x67&&buf[1]===0x6C&&buf[2]===0x54&&buf[3]===0x46)return new Promise((res,rej)=>loader.parse(buf.buffer,'',res,rej));}
+    load.noBin=true;}catch(e){load.noBin=true;}}
   const r=await fetch(url);if(!r.ok)throw new Error(url+' '+r.status);
   const rd=r.body.getReader(),parts=[];let n=0;
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;prog[k]=n;setProg();}
@@ -463,12 +495,18 @@ async function load(url,k){
 }
 let boxes=[];let plane,model,gear,engineL,fireS,PTS=[],GPTS=[],SEGS=[];
 
-Promise.all([load('plane_v2.glb.txt','a').catch(()=>load('plane_v1.glb.txt','a')),load('city_sunset_v1.glb.txt','b'),load('vehicles_v1.glb.txt','c').catch(()=>null),load('landmarks_v1.glb.txt','d').catch(()=>null),load('carrier_v1.glb.txt','e').catch(()=>null),load('train_v1.glb.txt','f').catch(()=>null),load('trees_v1.glb.txt','g').catch(()=>null),load('people_v1.glb.txt','h').catch(()=>null)]).then(r=>{$('load').textContent='בונה את העיר…';return new Promise(ok=>setTimeout(()=>ok(r),30));}).then(([pg,cg,vg,lg,kg,tg,trg,ppg])=>{
+// the first screen needs only the plane and the first city; landmarks, the carrier and the train load right after the menu is up
+let extras=null;
+function loadExtras(){if(extras)return extras;
+  extras=Promise.all([load('landmarks_v1.glb.txt','d').catch(()=>null),load('carrier_v1.glb.txt','e').catch(()=>null),load('train_v1.glb.txt','f').catch(()=>null)]).then(([lg,kg,tg])=>{
+    if(tg)initTrain(tg.scene);
+    if(lg)initLandmarks(lg.scene);
+    if(kg){const c=kg.scene.getObjectByName('Carrier');if(c){c.name='LM_Carrier';initLandmarks(kg.scene);}}
+    extras.done=true;});
+  return extras;}
+Promise.all([load('plane_v2.glb.txt','a').catch(()=>load('plane_v1.glb.txt','a')),load('city_sunset_v1.glb.txt','b'),load('vehicles_v1.glb.txt','c').catch(()=>null),load('trees_v1.glb.txt','g').catch(()=>null),load('people_v1.glb.txt','h').catch(()=>null)]).then(r=>{$('load').textContent='בונה את העיר…';return new Promise(ok=>setTimeout(()=>ok(r),30));}).then(([pg,cg,vg,trg,ppg])=>{
   if(trg)initTrees(trg.scene);if(ppg)initPeople(ppg.scene);
   if(vg)initVehicles(vg.scene);
-  if(tg)initTrain(tg.scene);
-  if(lg)initLandmarks(lg.scene);
-  if(kg){const c=kg.scene.getObjectByName('Carrier');if(c){c.name='LM_Carrier';initLandmarks(kg.scene);}}
   const city=cg.scene;scene.add(city);city.updateMatrixWorld(true);blenderCity=city;blenderBoxes=boxes;
   const solid=/^(Bld_|ObstacleTower|Skybridge|Crane|ControlTower)/;
   city.traverse(o=>{const nm=solid.test(o.name)?o.name:o.parent&&solid.test(o.parent.name)?o.parent.name:null;   // multi-material objects keep the name on their parent
@@ -489,6 +527,7 @@ Promise.all([load('plane_v2.glb.txt','a').catch(()=>load('plane_v1.glb.txt','a')
    shock.position.copy(at);shock.scale.setScalar(.001);shock.visible=true;for(const k of ['fire','smoke','spark','vapor'])emit(at.clone(),new V3(),.4,.001,k);
    try{renderer.compile(scene,cam);}catch(e){}
    setTimeout(()=>{if(!debris.length)debrisIM.count=0;if(shockT>=1)shock.visible=false;},900);}
+  setTimeout(()=>{loadExtras();dispatchEvent(new Event('el-ready'));},50);
 }).catch(e=>{$('load').textContent='שגיאה בטעינת המודלים: '+e.message;});
 
 /* ---------- landing gear (added in code – the model has none) ---------- */
@@ -564,7 +603,8 @@ function mountPlane(id){
   CUR=PLANES.find(p=>p.id===id)||PLANES[0];
   if(model)plane.remove(model);
   model=planeCache[id];model.scale.setScalar(S);model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});plane.add(model);
-  engineL=model.getObjectByName('EngineExhaust_L');setupPlaneParts();buildFire();applyLivery(model,meta.livery);
+  engineL=model.getObjectByName('EngineExhaust_R')||model.getObjectByName('EngineExhaust_L');   // the right engine burns, as in the intro film
+  setupPlaneParts();buildFire();applyLivery(model,meta.livery);
   // collision points and wheel height measured from this model
   const p0=plane.position.clone(),r0=plane.rotation.clone();plane.position.set(0,0,0);plane.rotation.set(0,0,0);plane.updateMatrixWorld(true);
   const inv=model.matrixWorld.clone().invert(),body=model.getObjectByName('Plane_Body'),bb=new THREE.Box3().setFromObject(body).applyMatrix4(inv);
@@ -661,7 +701,7 @@ function onMove(e){if(e.pointerId!==inp.stickId)return;const R=60;
 function onUp(e){if(e.pointerId!==inp.stickId)return;inp.stickId=null;inp.sx=inp.sy=0;knob.style.transform='';stick.style.display='none';}
 const gEl=$('game');
 gEl.addEventListener('pointerdown',onDown);addEventListener('pointermove',onMove);addEventListener('pointerup',onUp);addEventListener('pointercancel',onUp);
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyG')toggleGear();if(e.code==='Space'&&state==='menu'&&plane&&!$('menuMain').classList.contains('hide')){lvl=nextLvl();start();}});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyG')toggleGear();if(e.code==='Space'&&state==='menu'&&plane&&!$('menuMain').classList.contains('hide')){lvl=nextLvl();begin(true);}});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 // throttle
 const thrEl=$('thr');let thrId=null;
@@ -762,7 +802,7 @@ function drawCockpit(dt=.016){
   const blink=(performance.now()/250|0)%2===0,lw=Math.min(120,W*.16),lh=26,ly=L.gl+(L.y0-L.gl)/2-2;
   const light=(x,txt,on,col)=>{c.fillStyle=on?col:'#2a2530';c.beginPath();c.roundRect(x-lw/2,ly-lh/2,lw,lh,6);c.fill();
     c.fillStyle=on?'#1a0500':'#5a5560';c.font='900 13px Rubik,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,x,ly+1);};
-  light(W/2-lw*.6,'אש מנוע 1',blink,'#ff4a3a');light(W/2+lw*.6,'אזהרה',!!P.alarm&&blink,'#ffb020');
+  light(W/2-lw*.6,'אש מנוע 2',blink,'#ff4a3a');light(W/2+lw*.6,'אזהרה',!!P.alarm&&blink,'#ffb020');
   // primary flight display
   const [px,py]=L.pfd,k=s*1.7;
   c.save();c.translate(px,py);c.beginPath();c.roundRect(-s/2,-s/2,s,s,6);c.clip();
@@ -802,7 +842,7 @@ function drawCockpit(dt=.016){
 /* ---------- levels ---------- */
 const BASE={pull:.03,leak:1,wind:0,gust:0,bias:0,resp:1,gearSlow:false,fog:null,helis:0,fuel:100,startY:62,turb:1.6};
 const LEVELS=[
- {name:'טיסת היכרות',desc:'המנוע השמאלי בוער ומושך קצת שמאלה. תכיר את השדרה ותנחית.',city:'blender',atmo:'sunset',events:[]},
+ {name:'טיסת היכרות',desc:'המנוע הימני בוער ומושך קצת ימינה. תכיר את השדרה ותנחית.',city:'blender',atmo:'sunset',events:[]},
  {name:'דליפת דלק',desc:'הדלק נוזל פי שלושה מהר. אין זמן להסס – ישר למסלול.',leak:3,fuel:80,city:'coastal',atmo:'noon',events:['leak']},
  {name:'רוח צד',front:true,desc:'משבי רוח דוחפים את המטוס הצידה. תתקן כל הזמן.',wind:3.5,gust:6,turb:3,helis:1,city:'port',atmo:'storm',events:['shear']},
  {name:'מאזנת תקועה',desc:'המאזנת נתקעת עוד ועוד – הנטייה ימינה מתחזקת לאורך הטיסה. סופת חול, וזרמי חום מעלים ומפילים את המטוס.',bias:.3,biasGrow:.75,thermal:1.5,pull:.01,helis:2,fog:[130,850],city:'desert',atmo:'desert',events:['fire','shear']},
@@ -916,18 +956,18 @@ function showMain(){
   $('lpStars').textContent='★ '+tot+' / '+max;
   $('menuMain').classList.remove('hide');$('logoBox').classList.remove('hide');$('levelsPane').classList.add('hide');paintCoins();
 }
-$('playB').addEventListener('click',()=>{snd.start();lvl=nextLvl();start();});
-$('rndB').addEventListener('click',()=>{snd.start();lvl=-1;RANDOM=makeRandom();start();});
+$('playB').addEventListener('click',()=>{snd.start();lvl=nextLvl();begin(true);});
+$('rndB').addEventListener('click',()=>{snd.start();lvl=-1;RANDOM=makeRandom();begin(true);});
 $('lvlB').addEventListener('click',()=>{snd.start();snd.click();renderLevels();$('menuMain').classList.add('hide');$('logoBox').classList.add('hide');$('levelsPane').classList.remove('hide');});
 $('lvlBack').addEventListener('click',()=>{snd.click();showMain();});
 $('setB').addEventListener('click',()=>{snd.start();snd.click();$('setM').classList.remove('hide');});
 $('setClose').addEventListener('click',()=>{snd.click();$('setM').classList.add('hide');});
 $('setM').addEventListener('click',e=>{if(e.target.id==='setM')$('setM').classList.add('hide');});
 $('levels').addEventListener('click',e=>{const b=e.target.closest('.lvc');if(!b||b.disabled)return;lvl=+b.dataset.i;if(lvl<0)RANDOM=makeRandom();
-  if(!diffKey){$('diffM').classList.remove('hide');return;}start();});
+  if(!diffKey){$('diffM').classList.remove('hide');return;}begin(true);});
 $('diffBar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;snd.start();snd.click();setDiff(b.dataset.k);});
 $('diffChoices').innerHTML=Object.entries(DIFFS).map(([k,d])=>`<button data-k="${k}"><i>${d.i}</i><span><b>${esc(d.n)}</b>${esc(d.d)}</span></button>`).join('');
-$('diffChoices').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;snd.click();setDiff(b.dataset.k);$('diffM').classList.add('hide');start();});
+$('diffChoices').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;snd.click();setDiff(b.dataset.k);$('diffM').classList.add('hide');begin(true);});
 renderDiffBar();
 // news helicopters (built in code)
 const helis=[];
@@ -1133,7 +1173,7 @@ const EMG={
     atc:'מגדל: דיווח על להקת ציפורים בנתיב שלך! היזהר.',ok:'מגדל: יפה, המנוע מאוזן.',bad:'מגדל: המנוע הימני חלש, שמור על מהירות.'},
   sputter:{t:'מנוע 2 מגמגם',d:'המנוע הימני מאבד כוח. החזק את הכפתור כדי להצית אותו מחדש',btn:'הצתה מחדש',mode:'hold',need:2.2,time:10,
     atc:'מגדל: אנחנו רואים ירידה בכוח של מנוע שתיים.',ok:'מגדל: מנוע שתיים חזר. עבודה טובה.',bad:'מגדל: מנוע שתיים בחצי כוח. אתה עדיין יכול לנחות.'},
-  fire:{t:'האש מתפשטת!',d:'האש במנוע 1 מתקרבת לכנף. משוך את ידית הכיבוי',btn:'מטף',mode:'tap',need:1,time:8,
+  fire:{t:'האש מתפשטת!',d:'האש במנוע 2 מתקרבת לכנף. משוך את ידית הכיבוי',btn:'מטף',mode:'tap',need:1,time:8,
     atc:'מגדל: האש במנוע אחת גדלה! הפעל מטף עכשיו!',ok:'מגדל: האש כבויה. מצוין.',bad:'מגדל: הכנף ניזוקה, המטוס ימשוך הצידה.'},
   leak:{t:'דליפת דלק פתאומית',d:'צינור דלק נקרע. סגור את השסתום בהקשה',btn:'סגור שסתום',mode:'tap',need:1,time:6,
     atc:'מגדל: אתה מאבד דלק מהר!',ok:'מגדל: הדליפה נעצרה.',bad:'מגדל: הדליפה ממשיכה, תנחית בהקדם.'},
@@ -1381,10 +1421,57 @@ function prepareWorld(){
   gfx.setAtmo(LV.atmo);setStreetAtmo(A);gfx.setCeil(CEIL);snd.setMusic(MOOD[LV.atmo]||'sunset');
   if(LV.fog){scene.fog.near=LV.fog[0];scene.fog.far=LV.fog[1];}
 }
-function start(){if(!plane)return;$('brand').classList.add('hide');snd.start();reset();state='fly';tiltZero=tiltRaw;tiltX=0;
-  prepareWorld();placeHelis();showBanner();prewarmFx();
+/* ---------- intro film before a level (skippable), and waiting for the late-loaded models ---------- */
+const introV=$('introV');let introBusy=false;
+addEventListener('el-ready',()=>{introV.preload='auto';introV.src='intro.mp4';});
+const FILM_ASPECT=16/9,FILM_FOV=64.5,FILM_LAST=95/24;   // the film's last shot ends on the game's chase camera (vertical fov 64.5°)
+// the vertical field of view the film shows once it fills the screen (cover)
+function filmFov(){const A=innerWidth/innerHeight,t=Math.tan(FILM_FOV*Math.PI/360);return A>FILM_ASPECT?Math.atan(t*FILM_ASPECT/A)*360/Math.PI:FILM_FOV;}
+let introHandoff=false;
+function playIntro(){return new Promise(done=>{
+  if(!introV.src){introV.src='intro.mp4';}
+  const box=$('intro');let fin=false,zoomed=false,handed=false;
+  const W=innerWidth,H=innerHeight,cover=Math.max(W/FILM_ASPECT,H)/Math.min(W/FILM_ASPECT,H);
+  introV.style.transform='';box.classList.remove('out');
+  const cleanup=()=>{introV.pause();box.classList.add('hide');box.classList.remove('out');introV.style.transform='';introV.ontimeupdate=introV.onended=introV.onerror=null;};
+  // skip / error: plain cut to the game
+  const end=()=>{if(fin)return;fin=true;clearTimeout(guard);cleanup();introHandoff=false;done();};
+  // the real ending: start the game underneath at the same camera, then fade the film away over it
+  const handoff=()=>{if(fin)return;fin=true;clearTimeout(guard);introHandoff=true;done();
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{box.classList.add('out');setTimeout(cleanup,600);}));};
+  introV.ontimeupdate=()=>{const t=introV.currentTime,d=introV.duration||5.5;
+    if(!zoomed&&t>=FILM_LAST+.15){zoomed=true;introV.style.transform='scale('+cover.toFixed(4)+')';}
+    if(!handed&&t>=d-.42){handed=true;handoff();}};
+  box.classList.remove('hide');introV.currentTime=0;introV.muted=!snd.on;introV.onended=handoff;introV.onerror=end;
+  $('introSkip').onclick=e=>{e.stopPropagation();snd.click();end();};
+  // if the film cannot start within 3 s (slow phone, no file), go straight to the game
+  const guard=setTimeout(()=>{if(introV.currentTime<.05)end();},3000);
+  const p=introV.play();if(p&&p.catch)p.catch(()=>{introV.muted=true;introV.play().catch(end);});});}
+async function begin(withIntro){if(!plane||introBusy)return;introBusy=true;snd.start();
+  try{const need=loadExtras();
+    if(withIntro){const film=playIntro();
+      // build the level behind the film (after the late models are in), so it starts instantly when the film ends
+      need.then(()=>new Promise(r=>setTimeout(r,250))).then(()=>{if(introBusy&&!prepared)prepareLevel();});
+      await film;}
+    if(!need.done){$('intro').classList.remove('hide');$('introV').style.visibility='hidden';$('introSkip').style.display='none';$('introWait').classList.remove('hide');
+      await need;$('intro').classList.add('hide');$('introV').style.visibility='';$('introSkip').style.display='';$('introWait').classList.add('hide');}
+  }finally{introBusy=false;}
+  start();}
+// Heavy part of starting a level (world, clouds, shader warm-up). Runs while the intro film plays, so the game is ready the moment it ends.
+let prepared=false;
+function prepareLevel(){if(!plane)return;$('brand').classList.add('hide');snd.start();reset();state='ready';tiltZero=tiltRaw;tiltX=0;
+  prepareWorld();placeHelis();prewarmFx();
   P.fuelK=65/(1.58*((160-RWY.thr)/58));   // a normal flight burns about two thirds of the tank
-  makeClouds();planEvents();planChoices();setTimeout(()=>{if(state==='fly')pa(RWY.carrier?'גבירותיי ורבותיי, כאן הקברניט. אנחנו בדרך לנחיתה על נושאת מטוסים – נא להדק חגורות.':'גבירותיי ורבותיי, כאן הקברניט. אנחנו מתחילים בגישה למסלול. נא להדק חגורות ולהישאר במקומות.');},7000);
+  makeClouds();planEvents();planChoices();snapChase();prepared=true;}
+function snapChase(){const back=new V3(Math.sin(P.yaw)*22,6.5,Math.cos(P.yaw)*22);cam.position.copy(P.pos).add(back);
+  camLook.copy(P.pos).add(new V3(-Math.sin(P.yaw)*30,1,-Math.cos(P.yaw)*30));cam.lookAt(camLook);}
+// Light part: hand control to the player.
+function start(){if(!plane)return;if(!prepared)prepareLevel();prepared=false;state='fly';
+  snapChase();showBanner();
+  if(introHandoff){cam.fov=filmFov();cam.updateProjectionMatrix();P.fovEase={from:cam.fov,t:0};introHandoff=false;
+    ['hud','ctrl','hint','banner','snd','ringC','viewB','windG'].forEach(i=>{const el=$(i);if(!el)return;el.classList.remove('softIn');void el.offsetWidth;el.classList.add('softIn');});}
+  else P.fovEase=null;
+  setTimeout(()=>{if(state==='fly')pa(RWY.carrier?'גבירותיי ורבותיי, כאן הקברניט. אנחנו בדרך לנחיתה על נושאת מטוסים – נא להדק חגורות.':'גבירותיי ורבותיי, כאן הקברניט. אנחנו מתחילים בגישה למסלול. נא להדק חגורות ולהישאר במקומות.');},7000);
   setTimeout(()=>{if(state==='fly')say(RWY.carrier?'מגדל: נושאת המטוסים מוכנה לקלוט אותך. טוס מעל העיר אל הים.':'מגדל לטיסת חירום: ראינו אש במנוע אחת. טוס לאורך השדרה, המסלול פנוי בשבילך.');},1800);
   $('windG').style.display=LV.wind||LV.gust?'block':'none';$('snd').classList.remove('hide');$('ringC').classList.remove('hide');$('viewB').classList.remove('hide');$('viewB').textContent=view==='cockpit'?'מבחוץ':'תא טייס';['start','end'].forEach(i=>$(i).classList.add('hide'));
   ['hud','ctrl','hint'].forEach(i=>$(i).classList.remove('hide'));}
@@ -1394,9 +1481,9 @@ function prewarmFx(){const at=P.pos.clone();
   ddm.position.copy(at);ddm.scale.setScalar(.001);ddm.updateMatrix();debrisIM.setMatrixAt(0,ddm.matrix);debrisIM.instanceMatrix.needsUpdate=true;debrisIM.count=1;
   shock.position.copy(at);shock.scale.setScalar(.001);shock.visible=true;shockT=9;
   for(const k of ['fire','smoke','spark','vapor'])emit(at.clone(),new V3(),.3,.001,k);
-  try{renderer.compile(scene,cam);}catch(e){}
+  try{renderer.compileAsync?renderer.compileAsync(scene,cam).catch(()=>{}):renderer.compile(scene,cam);}catch(e){}
   setTimeout(()=>{if(!debris.length)debrisIM.count=0;if(shockT>=1)shock.visible=false;},700);}
-$('again').addEventListener('click',()=>start());
+$('again').addEventListener('click',()=>begin(false));
 {const b=$('emgBtn');
   b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();const em=P.emg;if(!em)return;b.classList.add('held');
     if(em.E.mode==='hold')P.holding=true;
@@ -1405,7 +1492,7 @@ $('again').addEventListener('click',()=>start());
     if(em.E.mode==='pump'){P.pump++;snd.click();buzz(15);}});
   const up=()=>{b.classList.remove('held');P.holding=false;};
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);}
-$('next').addEventListener('click',()=>{if(lvl<0)RANDOM=makeRandom();else lvl=Math.min(LEVELS.length-1,lvl+1);start();});
+$('next').addEventListener('click',()=>{if(lvl<0)RANDOM=makeRandom();else lvl=Math.min(LEVELS.length-1,lvl+1);begin(true);});
 $('menuB').addEventListener('click',()=>{state='menu';showMain();paintCoins();snd.setMusic('sunset');$('brand').classList.remove('hide');setWreck(false);fireS.visible=true;gfx.fogDefault();$('end').classList.add('hide');$('start').classList.remove('hide');renderLevels();});
 
 function placePlane(){plane.position.copy(P.pos);plane.rotation.set(P.pitch,P.yaw,-P.roll,'YXZ');plane.updateMatrixWorld(true);}
@@ -1458,7 +1545,7 @@ function fly(dt){
   let pt=sy*.42;if(P.climbT>0){P.climbT-=dt;pt=.32;}
   if(P.pos.y>CEIL){pt=Math.min(pt,-.15);warns.push('המנוע הפגוע לא מאפשר לטפס');}
   P.pitch+=(pt-P.pitch)*Math.min(1,dt*2.4*LV.resp*CUR.resp);
-  P.yaw+=(-P.roll*.75*CUR.turn*Math.min(1.25,Math.max(.6,62/P.v))+LV.pull)*dt;   // faster = wider turns                           // slight pull left: dead left engine
+  P.yaw+=(-P.roll*.75*CUR.turn*Math.min(1.25,Math.max(.6,62/P.v))-LV.pull)*dt;   // faster = wider turns                           // slight pull right: the burning right engine (as in the intro film)
   P.fuel=Math.max(0,P.fuel-dt*(.6+P.thr*1.6)*LV.leak*(P.fuelK||1)/CUR.fuel*(P.boost&&P.pos.z>RWY.thr+900?2:1));
   updEmg(dt,warns);updDecision(dt);updChoices(dt);
   P.fuel=Math.max(0,P.fuel-dt*(P.extraLeak||0)*(P.fuelK||1));
@@ -1618,7 +1705,8 @@ function loop(now){
   snd.update(dt,{engine:P.thr,fuel:P.fuel,speed:P.v,running:state==='fly',rolling:state==='roll',rain:!!gfx.atmo.rain,alarm:state==='fly'?P.alarm:''});
   // a touch of speed in the lens
   const baseF=view==='cockpit'&&(state==='fly'||state==='roll')?(innerWidth<innerHeight?92:74):(innerWidth<innerHeight?78:62),wantF=state==='fly'?baseF+(P.v-55)*.35:baseF;
-  if(state!=='replay'&&Math.abs(cam.fov-wantF)>.05){cam.fov+=(wantF-cam.fov)*Math.min(1,dt*2);cam.updateProjectionMatrix();}
+  if(P.fovEase&&state==='fly'){const e=P.fovEase;e.t+=dt;const k=Math.min(1,e.t/1.6),s=k*k*(3-2*k);cam.fov=e.from+(wantF-e.from)*s;cam.updateProjectionMatrix();if(k>=1)P.fovEase=null;}
+  else if(state!=='replay'&&Math.abs(cam.fov-wantF)>.05){cam.fov+=(wantF-cam.fov)*Math.min(1,dt*2);cam.updateProjectionMatrix();}
   if(state!=='fly')$('gaB').classList.add('hide');
   gfx.follow(P.pos);updClouds(dt);updWind(dt);updFx();
   if(!(title.running&&(menuSkip=(menuSkip+1)%20)))gfx.render(state==='fly'||state==='roll'||state==='replay');
@@ -1626,6 +1714,6 @@ function loop(now){
 }
 }
 </script>
-<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
+<script>if('serviceWorker' in navigator){let r=0;const go=()=>{if(r++)return;navigator.serviceWorker.register('sw.js').catch(()=>{});};addEventListener('el-ready',()=>setTimeout(go,4000));addEventListener('load',()=>setTimeout(go,25000));}</script>
 </body>
 </html>

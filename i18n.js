@@ -3,7 +3,7 @@
 // Keys ending with "~" may be glued to the next Hebrew word (e.g. "פגעת ב~" + "גורד שחקים").
 const EN = {
   // ----- menu, title, settings
-  'נחיתת חירום': 'Emergency Landing', 'נחיתת': 'Emergency', 'חירום': 'Landing', 'מנוע 1 בוער': 'Engine 1 on fire',
+  'נחיתת חירום': 'Emergency Landing', 'נחיתת': 'Emergency', 'חירום': 'Landing', 'מנוע 2 בוער': 'Engine 2 on fire',
   'שחק': 'Play', 'שלבים': 'Levels', 'עיר אקראית': 'Random city', 'משימות': 'Missions', 'האנגר': 'Hangar', 'הישגים': 'Awards',
   'בחר שלב': 'Choose a level', 'הגדרות': 'Settings', 'סגור': 'Close', 'חזרה': 'Back', 'שוב': 'Again', 'לשלב הבא': 'Next level',
   'כל השלבים': 'All levels', 'עיר חדשה': 'New city', 'טוען…': 'Loading…', 'טוען את העיר והמטוס…': 'Loading the city and the plane…',
@@ -58,7 +58,7 @@ const EN = {
   'מגדל אייפל': 'Iron Lattice Tower', 'מגדל המחט הענק': 'The Giant Needle', 'מגדל השעון': 'Clock Tower', 'מחט החלל': 'Space Needle', 'הגשר התלוי': 'Suspension Bridge',
   'המגדלור': 'Lighthouse', 'כדור פורח': 'Hot-air balloon', 'נושאת מטוסים': 'Aircraft carrier',
   'טיסת היכרות': 'First Flight', 'נעול – עבור את השלב הקודם': 'Locked – beat the previous level', 'טרם נחת': 'not landed yet',
-  'המנוע השמאלי בוער ומושך קצת שמאלה. תכיר את השדרה ותנחית.': 'The left engine is burning and pulls a little left. Learn the avenue and land.',
+  "המנוע הימני בוער ומושך קצת ימינה. תכיר את השדרה ותנחית.": "The right engine is burning and pulls a little right. Learn the avenue and land.",
   'רוח צד': 'Crosswind', 'משבי רוח דוחפים את המטוס הצידה. תתקן כל הזמן.': 'Gusts push the plane sideways. Keep correcting.',
   'דליפת דלק': 'Fuel leak', 'הדלק נוזל פי שלושה מהר. אין זמן להסס – ישר למסלול.': 'Fuel drains three times faster. No time to waste – straight to the runway.',
   'ערפל כבד': 'Heavy fog', 'הראות כמה מאות מטרים. תסמוך על המכשירים ועל השדרה.': 'Visibility is a few hundred metres. Trust the instruments and the avenue.',
@@ -83,7 +83,7 @@ const EN = {
   'נווד': 'Nomad', 'לנחות 5 פעמים בעיר אקראית': 'Land 5 times in a random city', 'קפטן': 'Captain', 'לעבור את כל 8 השלבים': 'Beat all 8 levels',
   'קור רוח': 'Cool head', 'לטפל בתקלת חירום באמצע טיסה': 'Handle an in-flight emergency', 'עשיר': 'Rich', 'לצבור 1,000 מטבעות בסך הכול': 'Earn 1,000 coins in total',
   // emergencies
-  'אש מנוע 1': 'Engine 1 fire', 'האש במנוע 1 מתקרבת לכנף. משוך את ידית הכיבוי': 'The engine 1 fire is reaching the wing. Pull the extinguisher handle',
+  'אש מנוע 2': 'Engine 2 fire', 'האש במנוע 2 מתקרבת לכנף. משוך את ידית הכיבוי': 'The engine 2 fire is reaching the wing. Pull the extinguisher handle',
   'מטף': 'Extinguish', 'מנוע 2 מגמגם': 'Engine 2 sputtering', 'המנוע הימני מאבד כוח. החזק את הכפתור כדי להצית אותו מחדש': 'The right engine is losing power. Hold the button to relight it',
   'הצתה מחדש': 'Relight', 'דליפת דלק פתאומית': 'Sudden fuel leak', 'צינור דלק נקרע. סגור את השסתום בהקשה': 'A fuel line burst. Tap to close the valve',
   'סגור שסתום': 'Close valve', 'הגלגלים תקועים!': 'Gear is stuck!', 'ההידראוליקה נכשלה. הקש שוב ושוב כדי לשאוב את הגלגלים למטה': 'Hydraulics failed. Tap again and again to pump the gear down',
