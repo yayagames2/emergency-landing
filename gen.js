@@ -78,7 +78,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   const dmy = new THREE.Object3D(), hv = new THREE.Vector3();
 
   /* ---------- ground, avenue ribbon, streets ---------- */
-  const gBot = opts.carrier ? ZEND - 40 : bot;
+  const gBot = (opts.carrier || opts.ditch) ? ZEND - 40 : bot;
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(2600, top - gBot).rotateX(-Math.PI / 2), std(snow ? 0xe8ecf0 : TH.ground, .95));
   ground.position.set(0, -.03, (top + gBot) / 2); add(ground, false);
   const ribbon = (offA, offB, y, mat) => {
@@ -494,6 +494,53 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
         rings.push({ x: -sd * 38, y: 18, z, yaw: 0 });
       }
     }
+  } else if (opts.ditch) {
+    // open bay after the coast: a rescue lane marked by two rows of buoys, with boats waiting beside it
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(3200, ZEND - 40 - (bot - 1200)).rotateX(-Math.PI / 2), seaMat()); sea.position.set(0, .05, (ZEND - 40 + bot - 1200) / 2); add(sea, false);
+    const LX = 46, Z1 = R0 - 900, buoys = [], lamps = [];
+    for (let z = R0 + 120; z >= Z1; z -= 45) for (const x of [-LX, LX]) { buoys.push([x, .9, z]); lamps.push([x, 2.6, z]); }
+    instanced(new THREE.CylinderGeometry(1.1, 1.5, 2.2, 10), std(0xff6a1a, .5), buoys, (a, d) => d.position.set(...a), false);
+    instanced(new THREE.SphereGeometry(.55, 8, 6), glow(4, 1.6, .3), lamps, (a, d) => d.position.set(...a), false);
+    for (const x of [-LX, LX]) for (const z of [RTHR, Z1]) { add(boxMesh(1, 9, 1, x, 4.5, z, std(0xffffff, .6)), false); add(boxMesh(2.2, 2.2, 2.2, x, 9.6, z, glow(.4, 4, .6)), false); }   // green gates: start and end of the lane
+    const hullW = std(0xf2f2f2, .5), cabO = std(0xff5a1f, .5), hullD = std(0x26313d, .7);
+    for (let i = 0; i < 6; i++) { const sd = i % 2 ? 1 : -1, z = R0 - 120 - i * 130, x = sd * (LX + 26 + R() * 30);
+      add(boxMesh(7, 2.4, 18, x, 1.2, z, hullW)); add(boxMesh(5, 2.6, 7, x, 3.7, z + 2, cabO)); add(boxMesh(.8, .8, .8, x, 5.6, z + 2, glow(.4, 1, 5)), false);
+      solid('Ship', x - 3.5, 0, z - 9, x + 3.5, 5, z + 9, true); }
+    { const x = -(LX + 110), z = R0 - 420; add(boxMesh(22, 10, 110, x, 5, z, hullD)); add(boxMesh(16, 14, 22, x, 17, z + 34, hullW)); solid('Ship', x - 11, 0, z - 55, x + 11, 24, z + 55, true); }
+    rwy = { x: LX - 2, z0: R0 + 100, z1: Z1, thr: RTHR, y: 0, water: true };
+  } else if (opts.highway) {
+    // a closed stretch of motorway: narrow, short, lamp posts on both sides, a bridge just before it and a police block at the end
+    const road = std(snow ? 0x8f959b : 0x25262a, .88), white = std(0xf2f2f2, .6), yellow = std(0xf2c230, .6), conc = std(0x9a9a96, .85), steel = std(0x70757c, .5, .6);
+    const HW = 15, Z1 = R0 - 540, ZE = R0 - 760;
+    add(boxMesh(260, .1, 900, 0, -.01, RC - 50, std(snow ? 0xeef1f4 : 0x46582f, .95)), false);
+    add(boxMesh(HW * 2 + 8, .1, R0 + 40 - ZE, 0, .05, (R0 + 40 + ZE) / 2, road), false);
+    // the lines are reflective and every lamp throws a pool of light, so the road reads clearly at night
+    const lineG = glow(1.5, 1.5, 1.4), pool = glow(.5, .4, .22);
+    for (const x of [-HW, HW]) add(boxMesh(.6, .02, R0 + 40 - ZE, x, .12, (R0 + 40 + ZE) / 2, lineG), false);
+    for (const x of [-5, 5]) for (let z = R0 + 30; z > ZE; z -= 24) add(boxMesh(.4, .02, 10, x, .12, z, lineG), false);
+    { const pools = []; for (let z = R0 + 20; z >= ZE; z -= 60) for (const sd of [-1, 1]) pools.push([sd * (HW - 5), .09, z]);
+      instanced(new THREE.CylinderGeometry(11, 11, .02, 20), pool, pools, (a, d) => d.position.set(...a), false); }
+    for (const x of [-HW - 3.6, HW + 3.6]) add(boxMesh(.5, 1, R0 + 40 - ZE, x, .5, (R0 + 40 + ZE) / 2, conc), false);   // crash barriers
+    for (const x of [-9, -3, 3, 9]) add(boxMesh(2.2, .02, 22, x, .13, RTHR, glow(2.2, 1.7, .3)), false);                                  // touchdown marks
+    const posts = [], heads = [];
+    for (let z = R0 + 20; z >= ZE; z -= 60) for (const sd of [-1, 1]) { posts.push([sd * (HW + 6), 6, z]); heads.push([sd * (HW + 4.4), 12, z]);
+      solid('Pylon', sd * (HW + 6) - .6, 0, z - .6, sd * (HW + 6) + .6, 12.5, z + .6, true); }
+    instanced(new THREE.BoxGeometry(.5, 12, .5), steel, posts, (a, d) => d.position.set(...a), false);
+    instanced(new THREE.BoxGeometry(3.4, .4, 1), glow(3.2, 2.6, 1.6), heads, (a, d) => d.position.set(...a), false);
+    { const z = R0 + 70;   // road bridge across the approach – come in over it, then drop to the road
+      add(boxMesh(150, 2.2, 12, 0, 9.5, z, conc)); for (const x of [-28, 28]) add(boxMesh(3, 9, 8, x, 4.5, z, conc));
+      solid('Footbridge', -75, 8.4, z - 6, 75, 11.6, z + 6, true); rings.push({ x: 0, y: 24, z, yaw: 0 }); }
+    { const z = Z1 - 60;   // overhead sign gantry + police block at the end of the cleared stretch
+      for (const x of [-HW - 5, HW + 5]) { add(boxMesh(.9, 9, .9, x, 4.5, z, steel)); solid('Pylon', x - .6, 0, z - .6, x + .6, 9, z + .6, true); }
+      add(boxMesh(HW * 2 + 10, 3.2, .6, 0, 9.2, z, std(0x1f6b3a, .6)));
+      const carC = [0xf2f2f2, 0x1b2a4a];
+      for (let i = 0; i < 5; i++) { const x = -12 + i * 6, zz = Z1 - 6 - (i % 2) * 5; add(boxMesh(2.2, 1.4, 4.8, x, .8, zz, std(carC[i % 2], .5)));
+        add(boxMesh(.8, .35, .5, x - .5, 1.7, zz, glow(.3, .6, 5)), false); add(boxMesh(.8, .35, .5, x + .5, 1.7, zz, glow(5, .3, .3)), false); }
+      // traffic held back behind the block
+      const cc = [0xc0392b, 0x2e86c1, 0xd8d8d8, 0x444a52, 0xd68910, 0x27ae60].map(c => std(c, .55));
+      for (let i = 0; i < 46; i++) { const lane = [-11, -5.5, 5.5, 11][i % 4], zz = Z1 - 30 - Math.floor(i / 4) * 9 - R() * 2; add(boxMesh(2.1, 1.5, 4.6, lane, .8, zz, cc[(R() * 6) | 0]), false); } }
+    for (let i = 0; i < 3; i++) { const x = (i - 1) * 7, zz = R0 + 36; add(boxMesh(2.2, 1.4, 4.8, x, .8, zz, std(0xf2f2f2, .5)), false); add(boxMesh(.8, .35, .5, x, 1.7, zz, glow(.3, .6, 5)), false); }
+    rwy = { x: HW - 1, z0: R0, z1: Z1, thr: RTHR, y: 0, highway: true };
   } else {
   const rwyM = std(snow ? 0x9aa0a6 : 0x2a2a2e, .85);
   add(boxMesh(260, .1, 800, 0, -.01, RC, std(snow ? 0xeef1f4 : 0x4f6a35, .95)), false);

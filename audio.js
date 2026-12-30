@@ -134,9 +134,16 @@ export class Sound {
     this.burst({ dur: .35, f0: 3300, f1: 2200, q: 9, gain: .18, at: .18 });
   }
   crash() {
-    this.burst({ dur: 2.6, f0: 3000, f1: 60, q: .5, gain: 1, type: 'lowpass' });
-    this.tone({ f0: 70, f1: 25, dur: 1.6, gain: .9 });
-    this.burst({ dur: 1.2, f0: 5000, f1: 1500, q: 2, gain: .25, at: .1 });
+    this.burst({ dur: .12, f0: 7000, f1: 2500, q: 1, gain: .9 });                              // the crack of the impact
+    this.burst({ dur: 3.4, f0: 3200, f1: 45, q: .5, gain: 1, type: 'lowpass' });               // the blast
+    this.tone({ f0: 85, f1: 22, dur: 2.2, gain: 1 });
+    this.tone({ f0: 42, f1: 18, dur: 3, gain: .7, at: .05 });                                   // deep rumble
+    this.burst({ dur: 1.6, f0: 5000, f1: 1200, q: 2, gain: .3, at: .1 });                      // tearing metal
+    this.burst({ dur: 4.5, f0: 900, f1: 300, q: .6, gain: .22, type: 'lowpass', at: .9 });     // fire roar afterwards
+  }
+  boom(k = .6) {
+    this.burst({ dur: 1.6, f0: 2200, f1: 50, q: .5, gain: .5 + k * .5, type: 'lowpass' });
+    this.tone({ f0: 70, f1: 24, dur: 1.2, gain: .5 + k * .5 });
   }
   win() { [523, 659, 784, 1047].forEach((f, i) => this.tone({ f0: f, dur: .5, gain: .12, type: 'triangle', at: .9 + i * .13 })); }
   thunder() {

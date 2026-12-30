@@ -2,11 +2,14 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
+<!-- the import map must come before anything that loads a module (module preloads included), or "three" cannot be resolved -->
+<script type="importmap">{"imports":{"three":"./three/build/three.module.min.js","three/addons/":"./three/examples/jsm/"}}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>נחיתת חירום</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="modulepreload" href="./three/build/three.module.js">
+<link rel="modulepreload" href="./three/build/three.module.min.js">
 <link rel="modulepreload" href="./three/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="./three/examples/jsm/loaders/DRACOLoader.js">
 <link rel="modulepreload" href="./three/examples/jsm/utils/BufferGeometryUtils.js">
 <link rel="modulepreload" href="./three/examples/jsm/postprocessing/EffectComposer.js">
 <link rel="modulepreload" href="./three/examples/jsm/postprocessing/UnrealBloomPass.js">
@@ -22,6 +25,8 @@
 <link rel="modulepreload" href="train.js">
 <link rel="modulepreload" href="meta.js">
 <link rel="modulepreload" href="career.js">
+<link rel="preload" href="three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js" as="fetch" crossorigin>
+<link rel="preload" href="three/examples/jsm/libs/draco/gltf/draco_decoder.wasm" as="fetch" crossorigin>
 <link rel="preload" href="plane_v2.glb" as="fetch" crossorigin>
 <link rel="preload" href="city_sunset_v1.glb" as="fetch" crossorigin>
 <meta name="theme-color" content="#121a38">
@@ -160,6 +165,7 @@ html,body{margin:0;height:100%;font-feature-settings:'tnum';overflow:hidden;back
 #coach.big{font-size:15px;padding:8px 14px;border-color:#ffc93c;background:#1b1530e0}
 .hl{outline:3px solid #ffc93c!important;outline-offset:4px;animation:hlP 1s ease-in-out infinite}@keyframes hlP{50%{outline-color:#ffc93c00}}
 #wsCv{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#boomFx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center,#fffdf2 0%,#ffe9b0 35%,#ffb24a 70%,#ff7a1a 100%)}
 #cloudFx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center,#f4f6faee 0%,#e9edf3f5 60%,#dfe4ebff 100%)}
 #intro{position:fixed;inset:0;z-index:40;background:#000;display:flex;align-items:center;justify-content:center}
 #intro{transition:opacity .55s ease}#intro.out{opacity:0;pointer-events:none}#intro.out #introSkip{opacity:0}
@@ -241,6 +247,8 @@ html,body{margin:0;height:100%;font-feature-settings:'tnum';overflow:hidden;back
 @keyframes shine{0%,55%{left:-60%}100%{left:130%}}
 @keyframes playGlow{from{filter:brightness(1)}to{filter:brightness(1.12)}}
 .tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:min(96vw,520px)}
+#dailyB{display:flex;align-items:center;justify-content:space-between;gap:10px;width:min(78vw,340px);padding:9px 16px;border-radius:16px;border:1.5px solid #ffd36a88;background:#1b2140cc;color:#fff;cursor:pointer;font:800 15px Rubik,sans-serif}
+#dailyB small{font:600 12px Rubik,sans-serif;opacity:.85}#dailyB.done{border-color:#4ade8088}
 .tile{position:relative}.tile .bdg{position:absolute;top:-6px;left:-4px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#ff3b30;color:#fff;font:900 13px/22px Rubik,sans-serif;box-shadow:0 0 0 2px #17112a,0 0 12px #ff3b30aa;animation:bdg 1s ease-in-out infinite alternate}
 .tile .bdg.ok{background:#2ecc71;box-shadow:0 0 0 2px #17112a}
 @keyframes bdg{to{transform:scale(1.12)}}
@@ -359,7 +367,7 @@ button.rank{cursor:pointer;text-align:start}button.rank:active{transform:scale(.
 <canvas id="ils" class="hide" width="180" height="180" aria-hidden="true"></canvas>
 <div id="fade"></div>
 <div id="intro" class="hide"><video id="introV" playsinline preload="none"></video><button id="introSkip">Skip ›</button><div id="introWait" class="hide">טוען…</div></div>
-<canvas id="wsCv" class="hide" aria-hidden="true"></canvas><div id="cloudFx" aria-hidden="true"></div>
+<canvas id="wsCv" class="hide" aria-hidden="true"></canvas><div id="cloudFx" aria-hidden="true"></div><div id="boomFx" aria-hidden="true"></div>
 <div id="rp" class="hide"><span class="rpT">● הילוך חוזר</span><div><button class="btn alt" id="rpPhoto">📸 צלם</button><button class="btn" id="rpSkip">דלג ›</button></div></div>
 <div id="emg" class="hide" role="alert"><div class="eh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2z" fill="#ff4f45"/><path d="M12 10v5M12 18v.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg><b></b></div><p></p><ol id="emgList" class="hide"></ol><div class="et"><i id="emgTime"></i></div><div class="eb"><i id="emgBar"></i></div></div>
 <div id="stkPop" class="hide" aria-live="polite"><div class="stk big"><i></i><b></b></div><span></span></div><button id="emgBtn" class="hide"></button><div id="emgSeq" class="hide"></div><button id="revB" class="hide" aria-pressed="false">דחף הפוך</button>
@@ -391,6 +399,7 @@ button.rank{cursor:pointer;text-align:start}button.rank:active{transform:scale(.
   <div id="loadBox"><div id="bar"><i></i></div><p id="load">טוען את העיר והמטוס…</p></div>
   <div id="menuMain" class="hide">
     <button class="play" id="playB"><span class="pt">שחק</span><small id="playSub">שלב 1</small></button>
+    <button id="dailyB"><b>🗓 אתגר יומי</b><small id="dailySub"></small></button>
     <div class="tiles">
       <button class="tile" id="lvlB"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><span>שלבים</span></button>
       <button class="tile" id="rndB"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8" cy="8" r="1.3" fill="currentColor"/><circle cx="16" cy="16" r="1.3" fill="currentColor"/><circle cx="16" cy="8" r="1.3" fill="currentColor"/><circle cx="8" cy="16" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg><span>עיר אקראית</span></button>
@@ -433,11 +442,11 @@ button.rank{cursor:pointer;text-align:start}button.rank:active{transform:scale(.
   </div>
 </div>
 
-<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
 <script type="module">
 import {tr,LANG,LANGS,setLang} from './i18n.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {setupGraphics,upgradeCity,ATMOS,SUN_DIR} from './city.js';
 import {buildCity,THEMES} from './gen.js';
 import {initVehicles,makeHeli} from './vehicles.js';
@@ -477,6 +486,9 @@ addEventListener('resize',resize);resize();
 const prog={a:0,b:0,c:0,d:0,e:0,f:0,g:0,h:0,x:0};const TOTAL=533484+1187564+578156+76300+43980;   // only what the first screen needs
 const setProg=()=>{const p=Math.min(1,(prog.a+prog.b+prog.c+prog.g+prog.h)/TOTAL);$('bar').firstElementChild.style.width=(p*100)+'%';};
 const loader=new GLTFLoader();
+// the site ships its models Draco-compressed (about a quarter of the size); the decoder is fetched once and runs in workers
+const DRACO_DIR='./three/examples/jsm/libs/draco/gltf/',draco=new DRACOLoader().setDecoderPath(DRACO_DIR).setWorkerLimit(Math.max(2,Math.min(4,(navigator.hardwareConcurrency||4)-1)));
+loader.setDRACOLoader(draco);if(!DRACO_DIR.startsWith('http'))draco.preload();   // on the site the path is local, so warm the decoder up right away
 // models are shipped as base64 text (.glb.txt) and decoded here
 async function load(url,k){
   // the site ships plain binary .glb (smaller, nothing to decode); the Claude preview has only the .glb.txt copies
@@ -496,6 +508,7 @@ async function load(url,k){
 let boxes=[];let plane,model,gear,engineL,fireS,PTS=[],GPTS=[],SEGS=[];
 
 // the first screen needs only the plane and the first city; landmarks, the carrier and the train load right after the menu is up
+let readyDone;const readyP=new Promise(r=>readyDone=r);   // resolves when the plane and the first city are in
 let extras=null;
 function loadExtras(){if(extras)return extras;
   extras=Promise.all([load('landmarks_v1.glb.txt','d').catch(()=>null),load('carrier_v1.glb.txt','e').catch(()=>null),load('train_v1.glb.txt','f').catch(()=>null)]).then(([lg,kg,tg])=>{
@@ -521,14 +534,15 @@ Promise.all([load('plane_v2.glb.txt','a').catch(()=>load('plane_v1.glb.txt','a')
   plane=new THREE.Group();scene.add(plane);planeCache.liner=pg.scene;
   mountPlane('liner');paintCoins();
   if(meta.plane!=='liner')usePlane(meta.plane).catch(()=>{});
-  $('loadBox').classList.add('hide');renderLevels();showMain();buildHelis();
+  buildHelis();
   reset();renderer.setAnimationLoop(loop);
   {const at=plane.position;ddm.position.copy(at);ddm.scale.setScalar(.001);ddm.updateMatrix();debrisIM.setMatrixAt(0,ddm.matrix);debrisIM.instanceMatrix.needsUpdate=true;debrisIM.count=1;
-   shock.position.copy(at);shock.scale.setScalar(.001);shock.visible=true;for(const k of ['fire','smoke','spark','vapor'])emit(at.clone(),new V3(),.4,.001,k);
-   try{renderer.compile(scene,cam);}catch(e){}
-   setTimeout(()=>{if(!debris.length)debrisIM.count=0;if(shockT>=1)shock.visible=false;},900);}
-  setTimeout(()=>{loadExtras();dispatchEvent(new Event('el-ready'));},50);
-}).catch(e=>{$('load').textContent='שגיאה בטעינת המודלים: '+e.message;});
+   shock.position.copy(at);shock.scale.setScalar(.001);shock.visible=true;for(const m of [shockG,scorch]){m.position.copy(at);m.scale.setScalar(.001);m.visible=true;}for(const k of ['fire','smoke','spark','vapor','blast'])emit(at.clone(),new V3(),.4,.001,k);
+   try{renderer.compile(scene,cam);}catch(e){}   // starts the shader builds; nothing waits on them
+   setTimeout(()=>{if(!debris.length){debrisIM.count=0;shockG.visible=false;scorch.visible=false;}if(shockT>=1)shock.visible=false;},900);}
+  readyDone();
+  setTimeout(()=>{loadExtras().then(()=>setTimeout(prebuild,600));dispatchEvent(new Event('el-ready'));},50);
+}).catch(e=>{$('loadBox').classList.remove('hide');$('load').textContent='שגיאה בטעינת המודלים: '+e.message;});
 
 /* ---------- landing gear (added in code – the model has none) ---------- */
 function buildGear(){
@@ -587,7 +601,7 @@ const fireTex=blobTex('rgba(255,240,180,1)','rgba(255,90,20,0)');
 const puffs=[];let puffI=0,puffT=0;
 const haloTex=blobTex('rgba(255,255,255,1)','rgba(255,255,255,0)');
 const vaporTex=blobTex('rgba(255,255,255,.9)','rgba(255,255,255,0)'),sparkTex=blobTex('rgba(255,250,220,1)','rgba(255,160,40,0)');
-for(let i=0;i<240;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,depthWrite:false,opacity:0}));s.visible=false;s.userData={age:9,life:2.4,vel:new V3()};scene.add(s);puffs.push(s);}
+for(let i=0;i<460;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,transparent:true,depthWrite:false,opacity:0}));s.visible=false;s.userData={age:9,life:2.4,vel:new V3()};scene.add(s);puffs.push(s);}
 function buildFire(){if(!fireS)fireS=new THREE.Sprite(new THREE.SpriteMaterial({map:fireTex,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
   fireS.scale.set(3,3,3);engineL.parent.add(fireS);fireS.position.copy(engineL.position).add(new V3(0,0,.8));}
 /* ---------- planes ---------- */
@@ -628,10 +642,10 @@ async function usePlane(id){
 // kind: true/'fire' (additive glow), false/'smoke', 'vapor' (white wisps), 'spark' (tiny, falls)
 function emit(pos,vel,life,size,kind){const s=puffs[puffI++%puffs.length];s.visible=true;s.position.copy(pos);
   const k=kind===true?'fire':kind===false?'smoke':kind;
-  const add=k==='fire'||k==='spark',map=k==='fire'?fireTex:k==='spark'?sparkTex:k==='vapor'?vaporTex:k==='feather'?featherTex:smokeTex;
+  const add=k==='fire'||k==='spark'||k==='blast',map=k==='fire'||k==='blast'?fireTex:k==='spark'?sparkTex:k==='vapor'?vaporTex:k==='feather'?featherTex:smokeTex;
   s.userData={age:0,life,vel,size,fire:add,k};
   if(s.material.map!==map||s.material.blending!==(add?THREE.AdditiveBlending:THREE.NormalBlending)){s.material.map=map;s.material.blending=add?THREE.AdditiveBlending:THREE.NormalBlending;s.material.needsUpdate=true;}
-  s.material.color.setRGB(k==='smoke'?1.25:1,k==='smoke'?1.0:1,k==='smoke'?.85:1);if(k!=='feather')s.material.rotation=0;}
+  if(k==='blast')s.material.color.setRGB(2.6,1.9,1.25);else s.material.color.setRGB(k==='smoke'?1.25:1,k==='smoke'?1.0:1,k==='smoke'?.85:1);if(k!=='feather')s.material.rotation=0;return s;}
 const featherTex=(()=>{const c=document.createElement('canvas');c.width=32;c.height=64;const x=c.getContext('2d');
   x.fillStyle='rgba(245,245,240,1)';x.beginPath();x.ellipse(16,32,9,28,0,0,Math.PI*2);x.fill();x.strokeStyle='rgba(150,150,150,1)';x.lineWidth=2;x.beginPath();x.moveTo(16,4);x.lineTo(16,62);x.stroke();
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
@@ -663,30 +677,87 @@ function updPuffs(dt){for(const s of puffs){const u=s.userData;if(!s.visible)con
   if(u.age>u.life){s.visible=false;continue;}const k=u.age/u.life;s.position.addScaledVector(u.vel,dt);
   if(u.k==='spark'){u.vel.y-=dt*18;s.scale.set(u.size,u.size,1);s.material.opacity=1-k;continue;}
   if(u.k==='feather'){u.vel.multiplyScalar(1-dt*1.6);u.vel.y-=dt*2.2;s.material.rotation+=dt*(u.spin=u.spin||((Math.random()-.5)*9));s.scale.set(u.size*.55,u.size,1);s.material.opacity=Math.min(1,(1-k)*1.6);continue;}
+  if(u.k==='blast'){u.vel.multiplyScalar(1-dt*2.2);const sc=u.size*(.35+1.5*Math.sqrt(k));s.scale.set(sc,sc,1);s.material.opacity=Math.min(1,(1-k)*1.8);continue;}
   u.vel.y+=dt*(u.k==='smoke'?2.2:1.2);u.vel.multiplyScalar(1-dt*.6);
   const g=u.k==='fire'?1+k*1.4:u.k==='vapor'?1+k*2.5:1+k*3.4,sc=(u.size||2)*g;s.scale.set(sc,sc,1);
   if(u.k==='smoke'){const d=Math.max(.32,1.25-k*1.6);s.material.color.setRGB(d*1.05,d,d*.95);}
   s.material.opacity=(1-k)*(u.k==='fire'?1:u.k==='vapor'?.32:.62);}}
-// debris + shock ring for crashes
-const debris=[],debrisIM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0x8a8d92,roughness:.5,metalness:.6}),28);
+// crash explosion: white-hot blast, fireball that turns to black smoke, shock rings, flaming debris, the plane itself torn into
+// tumbling pieces, a few secondary blasts (fuel) and a wreck that keeps burning
+const DEB_N=72,debris=[],debrisIM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshStandardMaterial({color:0x8a8d92,roughness:.5,metalness:.6}),DEB_N);
 debrisIM.count=0;debrisIM.frustumCulled=false;debrisIM.castShadow=true;scene.add(debrisIM);
-const shock=new THREE.Mesh(new THREE.RingGeometry(.86,1,64),new THREE.MeshBasicMaterial({color:new THREE.Color(3,2,1.1),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
-shock.visible=false;scene.add(shock);let shockT=9;
-function explode(at,mv){mv=mv||new V3();const _e=emit;const emit2=(p,v,l,sz,k)=>_e(p,v.addScaledVector(mv,k==='smoke'?.25:.45),l,sz,k);
-  for(let i=0;i<46;i++)emit2(at.clone().add(new V3((Math.random()-.5)*8,Math.random()*5,(Math.random()-.5)*8)),new V3((Math.random()-.5)*22,Math.random()*16,(Math.random()-.5)*22),.6+Math.random()*.9,5+Math.random()*6,'fire');
-  for(let i=0;i<36;i++)emit2(at.clone().add(new V3((Math.random()-.5)*6,Math.random()*4,(Math.random()-.5)*6)),new V3((Math.random()-.5)*6,4+Math.random()*7,(Math.random()-.5)*6),2.5+Math.random()*2.5,4+Math.random()*4,'smoke');
-  for(let i=0;i<40;i++)emit2(at.clone(),new V3((Math.random()-.5)*40,Math.random()*30,(Math.random()-.5)*40),.8+Math.random()*.8,.5,'spark');
-  debris.length=0;for(let i=0;i<28;i++)debris.push({p:at.clone(),v:new V3((Math.random()-.5)*34,6+Math.random()*22,(Math.random()-.5)*34).addScaledVector(mv,.5),r:new V3(Math.random()*6,Math.random()*6,Math.random()*6),w:new V3((Math.random()-.5)*12,(Math.random()-.5)*12,(Math.random()-.5)*12),s:.4+Math.random()*1.6});
-  debrisIM.count=debris.length;shock.position.copy(at);shockT=0;shock.visible=true;
-}
+const shockMat=()=>new THREE.MeshBasicMaterial({color:new THREE.Color(3,2,1.1),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+const shock=new THREE.Mesh(new THREE.RingGeometry(.86,1,64),shockMat());shock.visible=false;scene.add(shock);let shockT=9;
+const shockG=new THREE.Mesh(new THREE.RingGeometry(.7,1,64).rotateX(-Math.PI/2),shockMat());shockG.visible=false;scene.add(shockG);   // second ring, flat, racing outwards
+const scorch=new THREE.Mesh(new THREE.CircleGeometry(1,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:blobTex('rgba(8,7,6,.85)','rgba(8,7,6,0)'),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+scorch.visible=false;scene.add(scorch);
+const wreckParts=[],booms=[];let burnT=0,burnAcc=0;const rnd=(a)=>(Math.random()-.5)*a;
+function clearWreck(){for(const w of wreckParts)scene.remove(w.o);wreckParts.length=0;booms.length=0;burnT=0;scorch.visible=false;shockG.visible=false;const f=$('boomFx');if(f){f.style.transition='none';f.style.opacity=0;}}
+function boomFlash(a){const f=$('boomFx');if(!f)return;f.style.transition='none';f.style.opacity=a;void f.offsetWidth;f.style.transition='opacity '+(a>.7?.75:.4)+'s ease-out';f.style.opacity=0;}
+// The plane is torn apart for real: its body is cut into nose, centre, tail and the two wings (same vertices, a separate
+// triangle list per piece, so nothing new is compiled), and the small parts (flaps, gear, fans) fly off on their own.
+function planeChunks(m){if(m.userData.chunks)return m.userData.chunks;const all=[];
+  m.traverse(o=>{if(o.isMesh&&!o.isSkinnedMesh&&o.geometry&&o.geometry.attributes.position){if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();all.push(o);}});
+  const size=o=>o.geometry.boundingBox.getSize(new V3()).length();all.sort((a,b)=>size(b)-size(a));
+  const out={body:[],small:[]};if(!all.length)return m.userData.chunks=out;
+  const par=all[0].parent,body=all.filter(o=>o===all[0]||(o.parent===par&&par!==m&&par.children.length>1&&par.children.every(c=>c.isMesh)));
+  out.small=all.filter(o=>!body.includes(o)).slice(0,8);
+  const bb=new THREE.Box3();for(const o of body)bb.union(o.geometry.boundingBox);
+  const len=bb.max.z-bb.min.z||1,half=Math.max(Math.abs(bb.min.x),Math.abs(bb.max.x))||1,KEYS=['nose','mid','tail','wingL','wingR'],acc=KEYS.map(()=>({c:new V3(),n:0,parts:[]}));
+  for(const o of body){const g=o.geometry,pos=g.attributes.position,idx=g.index?g.index.array:null,nT=(idx?idx.length:pos.count)/3,lists=KEYS.map(()=>[]);
+    for(let t=0;t<nT;t++){const a=idx?idx[t*3]:t*3,b=idx?idx[t*3+1]:t*3+1,c=idx?idx[t*3+2]:t*3+2;
+      const cx=(pos.getX(a)+pos.getX(b)+pos.getX(c))/3,cy=(pos.getY(a)+pos.getY(b)+pos.getY(c))/3,cz=(pos.getZ(a)+pos.getZ(b)+pos.getZ(c))/3;
+      const z=Math.min(2,Math.floor(3*(cz-bb.min.z)/len)),k=z===2?2:Math.abs(cx)>half*.2?(cx<0?3:4):z;
+      lists[k].push(a,b,c);acc[k].c.x+=cx;acc[k].c.y+=cy;acc[k].c.z+=cz;acc[k].n++;}
+    lists.forEach((L,k)=>{if(!L.length)return;const ng=new THREE.BufferGeometry();for(const n in g.attributes)ng.setAttribute(n,g.attributes[n]);
+      ng.setIndex(pos.count>65535?new THREE.Uint32BufferAttribute(L,1):new THREE.Uint16BufferAttribute(L,1));ng.boundingSphere=new THREE.Sphere(new V3(),1e4);acc[k].parts.push({geo:ng,src:o});});}
+  out.body=acc.filter(a=>a.n).map(a=>({c:a.c.multiplyScalar(1/a.n),parts:a.parts,ref:body[0]}));
+  return m.userData.chunks=out;}
+function tearPlane(at,mv){if(!model)return;model.updateMatrixWorld(true);const ch=planeChunks(model);
+  const fling=(o,r,big)=>{scene.add(o);const out=o.position.clone().sub(at);out.y=Math.abs(out.y)+.4;out.normalize();
+    wreckParts.push({o,r,v:out.multiplyScalar(big?10+Math.random()*12:12+Math.random()*20).add(new V3(rnd(big?12:14),(big?5:6)+Math.random()*12,rnd(big?12:14))).addScaledVector(mv,big?.6:.5),w:new V3(rnd(big?5:8),rnd(big?4:8),rnd(big?5:8)),rest:false,age:0});};
+  for(const c of ch.body){const g=new THREE.Group();c.ref.matrixWorld.decompose(g.position,g.quaternion,g.scale);g.position.copy(c.c).applyMatrix4(c.ref.matrixWorld);
+    for(const p of c.parts){const me=new THREE.Mesh(p.geo,p.src.material);me.position.copy(c.c).negate();me.castShadow=true;me.frustumCulled=false;g.add(me);}
+    fling(g,1.1,true);}
+  for(const o of ch.small){const c=new THREE.Mesh(o.geometry,o.material);c.castShadow=true;o.matrixWorld.decompose(c.position,c.quaternion,c.scale);fling(c,.5,false);}}
+function blast(at,mv,k){   // k: 1 = the main explosion, <1 = a secondary one
+  const e=(p,v,l,sz,kind,col)=>{const sp=emit(p,v.addScaledVector(mv,kind==='smoke'?.22:.4),l,sz,kind);if(col)sp.material.color.setRGB(col[0],col[1],col[2]);};
+  for(let i=0;i<3*k+1;i++)e(at.clone().add(new V3(rnd(3),rnd(2),rnd(3))),new V3(rnd(6),rnd(4),rnd(6)),.22+Math.random()*.16,(34+Math.random()*22)*k,'blast');          // white-hot core
+  for(let i=0;i<34*k;i++){const d=new V3(rnd(2),Math.random()*1.3-.25,rnd(2)).normalize();e(at.clone().addScaledVector(d,2+Math.random()*4),d.multiplyScalar(14+Math.random()*30),.55+Math.random()*.65,(11+Math.random()*10)*k,'blast',[1.75,.8,.28]);}   // fireball: deep orange, white only where it piles up
+  for(let i=0;i<40*k;i++)e(at.clone().add(new V3(rnd(10),Math.random()*6,rnd(10))),new V3(rnd(26),2+Math.random()*20,rnd(26)),.8+Math.random()*1.1,(6+Math.random()*7)*k,'fire');
+  for(let i=0;i<46*k;i++)e(at.clone().add(new V3(rnd(9),Math.random()*5,rnd(9))),new V3(rnd(13),5+Math.random()*11,rnd(13)),3+Math.random()*3,(7+Math.random()*7)*k,'smoke');
+  for(let i=0;i<60*k;i++)e(at.clone(),new V3(rnd(70),Math.random()*46,rnd(70)),.9+Math.random()*1.2,.45+Math.random()*.4,'spark');}
+function explode(at,mv){mv=mv||new V3();clearWreck();blast(at,mv,1);boomFlash(.95);
+  debris.length=0;for(let i=0;i<DEB_N;i++){const big=i<10;debris.push({p:at.clone().add(new V3(rnd(4),rnd(2),rnd(4))),v:new V3(rnd(52),8+Math.random()*30,rnd(52)).addScaledVector(mv,.5),r:new V3(Math.random()*6,Math.random()*6,Math.random()*6),w:new V3(rnd(14),rnd(14),rnd(14)),s:big?1.6+Math.random()*1.8:.3+Math.random()*1.3,hot:i<14,age:0});}
+  debrisIM.count=debris.length;
+  shock.position.copy(at);shockT=0;shock.visible=true;shockG.position.set(at.x,Math.max(.4,at.y-2),at.z);shockG.visible=true;
+  if(at.y<16){scorch.position.set(at.x,.22,at.z);scorch.scale.setScalar(.01);scorch.material.opacity=0;scorch.visible=true;}
+  tearPlane(at,mv);burnT=6;burnAcc=0;
+  booms.push({t:.32,k:.55},{t:.72,k:.75},{t:1.25,k:.5});}
 const ddm=new THREE.Object3D();
 function updExplosion(dt){
-  if(debris.length){for(let i=0;i<debris.length;i++){const d=debris[i];d.v.y-=dt*22;d.p.addScaledVector(d.v,dt);if(d.p.y<.3){d.p.y=.3;d.v.multiplyScalar(.4);d.v.y=Math.abs(d.v.y)*.3;}
-      d.r.addScaledVector(d.w,dt);ddm.position.copy(d.p);ddm.rotation.set(d.r.x,d.r.y,d.r.z);ddm.scale.set(d.s,d.s*.3,d.s*.7);ddm.updateMatrix();debrisIM.setMatrixAt(i,ddm.matrix);}
+  if(debris.length){for(let i=0;i<debris.length;i++){const d=debris[i];d.age+=dt;d.v.y-=dt*22;d.p.addScaledVector(d.v,dt);if(d.p.y<.3){d.p.y=.3;d.v.multiplyScalar(.4);d.v.y=Math.abs(d.v.y)*.3;}
+      d.r.addScaledVector(d.w,dt);ddm.position.copy(d.p);ddm.rotation.set(d.r.x,d.r.y,d.r.z);ddm.scale.set(d.s,d.s*.3,d.s*.7);ddm.updateMatrix();debrisIM.setMatrixAt(i,ddm.matrix);
+      if(d.hot&&d.age<1.9&&d.p.y>.6&&Math.random()<dt*34){emit(d.p.clone(),new V3(rnd(1.5),1,rnd(1.5)),.3+Math.random()*.25,1.6+d.s*.7,'fire');if(Math.random()<.6)emit(d.p.clone(),new V3(rnd(1),1.5,rnd(1)),1.3+Math.random(),1.8+d.s,'smoke');}}   // flaming trails
     debrisIM.instanceMatrix.needsUpdate=true;}
-  if(shockT<1){shockT+=dt;const k=shockT/.8;shock.scale.setScalar(4+k*70);shock.material.opacity=Math.max(0,1-k);shock.lookAt(cam.position);if(k>=1)shock.visible=false;}
+  for(const w of wreckParts){w.age+=dt;if(w.rest)continue;w.v.y-=dt*20;w.o.position.addScaledVector(w.v,dt);
+    w.o.rotateX(w.w.x*dt);w.o.rotateY(w.w.y*dt);w.o.rotateZ(w.w.z*dt);
+    if(w.o.position.y<w.r){w.o.position.y=w.r;if(Math.abs(w.v.y)<3&&w.v.lengthSq()<16)w.rest=true;else{w.v.y=Math.abs(w.v.y)*.28;w.v.x*=.55;w.v.z*=.55;w.w.multiplyScalar(.5);
+        if(w.age<3)for(let i=0;i<5;i++)emit(w.o.position.clone(),new V3(rnd(12),2+Math.random()*6,rnd(12)),.5+Math.random()*.5,.4,'spark');}}
+    if(w.age<2.2&&Math.random()<dt*22)emit(w.o.position.clone(),new V3(rnd(2),2,rnd(2)),.35+Math.random()*.3,2.2+w.r,'fire');}
+  // secondary blasts: fuel going up a moment after the impact
+  for(let i=booms.length-1;i>=0;i--){const b=booms[i];b.t-=dt;if(b.t>0)continue;booms.splice(i,1);
+    const src=wreckParts.length?wreckParts[(Math.random()*Math.min(4,wreckParts.length))|0].o.position:P.pos;
+    blast(src.clone().add(new V3(rnd(5),1+Math.random()*3,rnd(5))),new V3(),b.k);shake=Math.max(shake,1.1+b.k);boomFlash(.3+b.k*.35);if(snd.boom)snd.boom(b.k);buzz(60);}
+  // the wreck burns: a column of fire and black smoke from the biggest pieces
+  if(burnT>0&&wreckParts.length){burnT-=dt;burnAcc+=dt;const f=Math.min(1,burnT/2);
+    while(burnAcc>.045){burnAcc-=.045;const w=wreckParts[(Math.random()*Math.min(3,wreckParts.length))|0],p=w.o.position;
+      emit(p.clone().add(new V3(rnd(3),.5,rnd(3))),new V3(rnd(2),4+Math.random()*4,rnd(2)),.6+Math.random()*.6,(5+Math.random()*4)*(.55+f*.45),'fire');if(Math.random()<.5)emit(p.clone().add(new V3(rnd(5),.3,rnd(5))),new V3(rnd(3),3+Math.random()*3,rnd(3)),.5+Math.random()*.4,3+Math.random()*3,'fire');
+      emit(p.clone().add(new V3(rnd(3),2,rnd(3))),new V3(rnd(2)+1.5,6+Math.random()*4,rnd(2)),3.5+Math.random()*2,5+Math.random()*4,'smoke');}}
+  if(shockT<1.2){shockT+=dt;const k=shockT/.8;shock.scale.setScalar(4+k*105);shock.material.opacity=Math.max(0,1-k);shock.lookAt(cam.position);if(k>=1)shock.visible=false;
+    const g=shockT/1.1;shockG.scale.setScalar(3+g*150);shockG.material.opacity=Math.max(0,(1-g)*.8);if(g>=1)shockG.visible=false;
+    if(scorch.visible){scorch.scale.setScalar(Math.min(26,6+shockT*60));scorch.material.opacity=Math.min(.8,shockT*3);}}
 }
-
 /* ---------- input ---------- */
 const inp={sx:0,sy:0,stickId:null,ox:0,oy:0};
 const keys={};
@@ -701,7 +772,7 @@ function onMove(e){if(e.pointerId!==inp.stickId)return;const R=60;
 function onUp(e){if(e.pointerId!==inp.stickId)return;inp.stickId=null;inp.sx=inp.sy=0;knob.style.transform='';stick.style.display='none';}
 const gEl=$('game');
 gEl.addEventListener('pointerdown',onDown);addEventListener('pointermove',onMove);addEventListener('pointerup',onUp);addEventListener('pointercancel',onUp);
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyG')toggleGear();if(e.code==='Space'&&state==='menu'&&plane&&!$('menuMain').classList.contains('hide')){lvl=nextLvl();begin(true);}});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyG')toggleGear();if(e.code==='Space'&&state==='menu'&&plane&&!$('menuMain').classList.contains('hide')){DAILY=false;lvl=nextLvl();begin(true);}});
 addEventListener('keyup',e=>{keys[e.code]=false;});
 // throttle
 const thrEl=$('thr');let thrId=null;
@@ -856,8 +927,10 @@ const LEVELS=[
  {name:'הנהר בקניון',desc:'נהר מתפתל בין צוקים גבוהים. גשרי אבן, קווי מתח שחוצים את העמק ורוחות קניון שמרימות ומפילות.',city:'canyon',atmo:'noon',wind:2.4,gust:4.5,turb:2.6,thermal:1.2,helis:1,events:['sputter','shear']},
  {name:'האי הטרופי',front:true,desc:'אי צר בין שני ימים, הר געש עשן באופק וסערה טרופית. רוחות חזקות ודליפת דלק.',city:'island',atmo:'storm',wind:3,gust:6,turb:2.8,fuel:85,helis:2,events:['leak','bird']},
  {name:'אזור התעשייה',desc:'ארובות ענק עם עשן שמסתיר את הדרך, גשרי צינורות ומנופים. לילה, עשן, אש במנוע וגלגלים תקועים.',city:'industrial',atmo:'night',fog:[110,720],helis:3,events:['fire','gearjam']},
- {name:'זיקוקים מעל האגם',desc:'טיסת לילה מעל האגם בזמן מופע זיקוקים. אורות מסנוורים, רוח וכמעט כל התקלות – הגמר הגדול.',city:'lake',atmo:'night',fireworks:true,wind:2.2,gust:4,turb:2.2,helis:3,obsGap:90,fuel:85,events:['bird','sputter','fire','shear']}
-].map((l,i)=>({...BASE,seed:1000+i*37,len:[2300,2200,2400,2600,2600,2800,3000,3400,2400,3000,2600,2800,2500,2700,3000][i],...l}));
+ {name:'זיקוקים מעל האגם',desc:'טיסת לילה מעל האגם בזמן מופע זיקוקים. אורות מסנוורים, רוח וכמעט כל התקלות – הגמר הגדול.',city:'lake',atmo:'night',fireworks:true,wind:2.2,gust:4,turb:2.2,helis:3,obsGap:90,fuel:85,events:['bird','sputter','fire','shear']},
+ {name:'נחיתה על המים',desc:'ציפורים השביתו את המנועים מעל המפרץ ואין מסלול בטווח. גלגלים למעלה, כנפיים ישרות ונגיעה רכה באזור החילוץ שבין המצופים.',ditch:true,leak:1.5,fuel:75,wind:1.5,gust:2,city:'coastal',atmo:'dawn',events:['bird','sputter']},
+ {name:'נחיתה על הכביש המהיר',desc:'שדה התעופה סגור. המשטרה פינתה קטע של הכביש המהיר – צר וקצר, עם עמודי תאורה משני הצדדים וגשר לפני הנגיעה.',highway:true,wind:2,gust:3,turb:2.2,city:'port',atmo:'night',events:['sputter','shear']}
+].map((l,i)=>({...BASE,seed:1000+i*37,len:[2300,2200,2400,2600,2600,2800,3000,3400,2400,3000,2600,2800,2500,2700,3000,2400,2600][i],...l}));
 /* ---------- difficulty: rookie / captain / ace ---------- */
 const DIFFS={
   rookie:{n:'חניך',i:'🟢',d:'רוח חלשה, יותר זמן לתקלות, מדפים אוטומטיים. ללמוד לטוס.',wind:.6,gust:.6,turb:.6,bias:.7,leak:.75,emgTime:1.4,emgNeed:.8,helis:-1,gap:1.25,fuel:10,proc:false,flaps:false,spoil:false,coins:.8},
@@ -872,16 +945,29 @@ function renderDiffBar(){const cur=diffKey||'captain';
   $('diffBar').innerHTML=Object.entries(DIFFS).map(([k,d])=>`<button data-k="${k}" class="${k===cur?'sel':''}" aria-pressed="${k===cur}">${d.i} ${esc(d.n)}</button>`).join('');}
 const cityName=c=>c==='blender'?'מרכז העסקים (Blender)':THEMES[c].name;
 let lvl=0,LV=LEVELS[0],RANDOM=null;
-function makeRandom(){
-  const R=Math.random,cities=Object.keys(THEMES),atmos=Object.keys(ATMOS);
+function makeRandom(R=Math.random){
+  const cities=Object.keys(THEMES),atmos=Object.keys(ATMOS);
+  const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=(R()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;};   // same order on every phone for the same seed
   const city=cities[(R()*cities.length)|0],atmo=atmos[(R()*atmos.length)|0];
   const fails=[{leak:2.2},{wind:3,gust:5,turb:2.6},{bias:.22,pull:.01},{helis:3},{helis:2,wind:2,gust:3},{resp:.6,gearSlow:true},{pull:.06}];
-  const f=fails.sort(()=>R()-.5).slice(0,1+(R()<.5?1:0));
-  return {...BASE,...Object.assign({},...f),name:'עיר אקראית',desc:cityName(city)+' · '+ATMOS[atmo].label+' · '+f.length+' תקלות',city,atmo,seed:(R()*1e9)|0,len:2200+((R()*5)|0)*250,random:true,events:['bird','sputter','fire','leak','shear','gearjam'].sort(()=>R()-.5).slice(0,1+(R()<.6?1:0))};
+  const f=shuf(fails).slice(0,1+(R()<.5?1:0));
+  return {...BASE,...Object.assign({},...f),name:'עיר אקראית',desc:cityName(city)+' · '+ATMOS[atmo].label+' · '+f.length+' תקלות',city,atmo,seed:(R()*1e9)|0,len:2200+((R()*5)|0)*250,random:true,events:shuf(['bird','sputter','fire','leak','shear','gearjam']).slice(0,1+(R()<.6?1:0))};
 }
+/* ---------- daily challenge: one city a day, the same for every player ---------- */
+const dayNum=d=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate(),todayKey=()=>dayNum(new Date());
+let DAILY=false,daily=null;
+function makeDaily(){const k=todayKey(),L=makeRandom(rng(k*7+13));
+  return {...L,name:'אתגר יומי',desc:cityName(L.city)+' · '+ATMOS[L.atmo].label,seed:(k*31+7)%1000000007,daily:true};}
+function paintDaily(){const k=todayKey(),t=daily.day===k?daily:{best:0,tries:0};
+  const y=new Date();y.setDate(y.getDate()-1);const alive=daily.lastWin===k||daily.lastWin===dayNum(y);
+  $('dailySub').textContent=(t.best?'שיא היום: '+t.best:'עוד לא שיחקת היום')+(alive&&daily.streak>1?' · רצף '+daily.streak+' ימים':'');
+  $('dailyB').classList.toggle('done',!!t.best);}
+function dailyWin(score){const k=todayKey();if(daily.day!==k){daily.day=k;daily.best=0;daily.tries=1;}
+  const first=daily.lastWin!==k;if(first){const y=new Date();y.setDate(y.getDate()-1);daily.streak=daily.lastWin===dayNum(y)?(daily.streak||0)+1:1;daily.lastWin=k;}
+  const rec=score>daily.best;if(rec)daily.best=score;saveJ('el_daily',daily);return {first,rec};}
 const loadJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d;}catch(e){return d;}};
 const saveJ=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}};
-let stars=loadJ('el_stars',[]),bests=loadJ('el_bests',[]);
+let stars=loadJ('el_stars',[]),bests=loadJ('el_bests',[]);daily=loadJ('el_daily',{day:0,best:0,tries:0,streak:0,lastWin:0});
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SKY={sunset:['#2b2a63','#8c4f86','#ffb070'],dawn:['#3b4a80','#b9a6c4','#ffe4c8'],noon:['#2a62b8','#7fb2e6','#e8f2fa'],desert:['#3d78c0','#a9c6dc','#f0dcb8'],
   night:['#02030a','#0a1030','#2a2a50'],storm:['#14171d','#2b313c','#5a6270'],nightstorm:['#040508','#0c0f18','#262a36'],snow:['#7d8898','#c5ccd5','#eef1f4']};
@@ -954,16 +1040,17 @@ function showMain(){
   paintRank();
   const n=nextLvl();$('playSub').textContent='שלב '+(n+1)+' · '+LEVELS[n].name;
   $('lpStars').textContent='★ '+tot+' / '+max;
-  $('menuMain').classList.remove('hide');$('logoBox').classList.remove('hide');$('levelsPane').classList.add('hide');paintCoins();
+  $('menuMain').classList.remove('hide');$('logoBox').classList.remove('hide');$('levelsPane').classList.add('hide');paintCoins();paintDaily();
 }
-$('playB').addEventListener('click',()=>{snd.start();lvl=nextLvl();begin(true);});
-$('rndB').addEventListener('click',()=>{snd.start();lvl=-1;RANDOM=makeRandom();begin(true);});
+$('playB').addEventListener('click',()=>{snd.start();DAILY=false;lvl=nextLvl();begin(true);});
+$('dailyB').addEventListener('click',()=>{snd.start();DAILY=true;lvl=-1;RANDOM=makeDaily();begin(true);});
+$('rndB').addEventListener('click',()=>{snd.start();DAILY=false;lvl=-1;RANDOM=makeRandom();begin(true);});
 $('lvlB').addEventListener('click',()=>{snd.start();snd.click();renderLevels();$('menuMain').classList.add('hide');$('logoBox').classList.add('hide');$('levelsPane').classList.remove('hide');});
 $('lvlBack').addEventListener('click',()=>{snd.click();showMain();});
 $('setB').addEventListener('click',()=>{snd.start();snd.click();$('setM').classList.remove('hide');});
 $('setClose').addEventListener('click',()=>{snd.click();$('setM').classList.add('hide');});
 $('setM').addEventListener('click',e=>{if(e.target.id==='setM')$('setM').classList.add('hide');});
-$('levels').addEventListener('click',e=>{const b=e.target.closest('.lvc');if(!b||b.disabled)return;lvl=+b.dataset.i;if(lvl<0)RANDOM=makeRandom();
+$('levels').addEventListener('click',e=>{const b=e.target.closest('.lvc');if(!b||b.disabled)return;DAILY=false;lvl=+b.dataset.i;if(lvl<0)RANDOM=makeRandom();
   if(!diffKey){$('diffM').classList.remove('hide');return;}begin(true);});
 $('diffBar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;snd.start();snd.click();setDiff(b.dataset.k);});
 $('diffChoices').innerHTML=Object.entries(DIFFS).map(([k,d])=>`<button data-k="${k}"><i>${d.i}</i><span><b>${esc(d.n)}</b>${esc(d.d)}</span></button>`).join('');
@@ -1134,12 +1221,12 @@ $('livs').addEventListener('click',e=>{const b=e.target.closest('.lv');if(!b)ret
   if(!meta.owned.includes(L.id)){if(!meta.buy(L)){b.animate([{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:250});return;}snd.coin();}
   meta.select(L.id);applyLivery(model,L.id);snd.click();renderHangar();});
 const ovSwap=(from,to)=>{snd.start();$(from).classList.add('hide');$(to).classList.remove('hide');};
-$('hangarB').addEventListener('click',()=>{renderHangar();ovSwap('start','hangar');hvShow(meta.plane);});
+$('hangarB').addEventListener('click',async()=>{if(!plane){waitBox(true);await readyP;waitBox(false);}renderHangar();ovSwap('start','hangar');hvShow(meta.plane);});
 $('hangBack').addEventListener('click',()=>{paintCoins();ovSwap('hangar','start');});
 $('achB').addEventListener('click',()=>{renderAlbum();$('achList').innerHTML=ACH.map(a=>`<div class="ach ${meta.ach[a.id]?'':'off'}">${TROPHY_SVG}<span><b>${esc(a.t)}</b>${esc(a.d)}</span></div>`).join('');ovSwap('start','achs');});
 $('achBack').addEventListener('click',()=>ovSwap('achs','start'));
 /* ---------- sticker album ---------- */
-const LV_EMO=['🌆','⛽','🌬️','🏜️','🌫️','🚁','❄️','⚡','⚓','🏔️','⛵','🏞️','🌋','🏭','🎆'];
+const LV_EMO=['🌆','⛽','🌬️','🏜️','🌫️','🚁','❄️','⚡','⚓','🏔️','⛵','🏞️','🌋','🏭','🎆','🌊','🛣️'];
 const STK=[...LEVELS.map((L,i)=>({id:'l'+i,e:LV_EMO[i]||'⭐',t:L.name,d:'3 כוכבים בשלב '+(i+1),lv:1})),
   {id:'first',e:'🛬',t:'נחיתה ראשונה',d:'נחת בשלום בפעם הראשונה'},{id:'land10',e:'🔟',t:'עשר נחיתות',d:'10 נחיתות מוצלחות'},{id:'land50',e:'🏅',t:'חמישים נחיתות',d:'50 נחיתות מוצלחות'},
   {id:'captain',e:'🟡',t:'קברניט',d:'נחיתה ברמת קברניט'},{id:'ace',e:'🔴',t:'אס',d:'נחיתה ברמת אס'},{id:'birds',e:'🐦',t:'להקה בשמיים',d:'טיפלת בפגיעת ציפורים'},
@@ -1371,14 +1458,14 @@ function updEmg(dt,warns){
   P.pow=P.pow2*(P.emg&&P.emg.type==='sputter'?(Math.sin(P.t*9)>.2?1:.45):1);
   // approach: tower clearance + checklist
   const dist=P.pos.z-RWY.thr;
-  if(!P.atcApp&&dist<1500){P.atcApp=true;say(RWY.carrier?'מגדל: הסיפון פנוי. גלגלים למטה ותפוס את הכבל.':'מגדל: אתה מורשה לנחות במסלול 27.'+(LV.wind?' רוח צד '+Math.round(Math.abs(LV.wind)*1.94)+' קשר.':''));}
+  if(!P.atcApp&&dist<1500){P.atcApp=true;say(RWY.water?'מגדל: אין מסלול בטווח. נחת על המים בין המצופים – גלגלים למעלה וכנפיים ישרות.':RWY.highway?'מגדל: הכביש המהיר פנוי בשבילך. הוא צר וקצר – גלגלים למטה ונגיעה מיד אחרי הגשר.':RWY.carrier?'מגדל: הסיפון פנוי. גלגלים למטה ותפוס את הכבל.':'מגדל: אתה מורשה לנחות במסלול 27.'+(LV.wind?' רוח צד '+Math.round(Math.abs(LV.wind)*1.94)+' קשר.':''));}
   const chkOn=dist<1200&&dist>-50;$('chk').classList.toggle('hide',!chkOn);
   if(chkOn){const items=CHK().map(c=>c[1]());
     $('chk').querySelectorAll('li').forEach((li,i)=>li.classList.toggle('ok',items[i]));
     if(!P.chk&&items.every(Boolean)&&dist>150){P.chk=true;snd.ring();}}
 }
 
-const CHK=()=>{const d=DIFF(),L=[['גלגלים למטה',()=>P.gearT>.95],[d.flaps?'מדפים FULL':'מדפים',()=>d.flaps?P.flapSet===3&&P.flap>.9:P.flap>.6],['מהירות עד 128 קשר',()=>P.v<=66]];
+const CHK=()=>{const d=DIFF(),L=[RWY.water?['גלגלים למעלה',()=>P.gearT<.05&&!P.gear]:['גלגלים למטה',()=>P.gearT>.95],[d.flaps?'מדפים FULL':'מדפים',()=>d.flaps?P.flapSet===3&&P.flap>.9:P.flap>.6],['מהירות עד 128 קשר',()=>P.v<=66]];
   if(d.spoil)L.push(['בלמי אוויר חמושים',()=>!!P.spoil]);return L;};
 function paintFlaps(){$('flapB').querySelector('b').textContent=['0','1','2','FULL'][P.flapSet||0];$('spoilB').querySelector('b').textContent=P.spoil?'חמוש':'—';
   $('spoilB').classList.toggle('on',!!P.spoil);$('spoilB').setAttribute('aria-pressed',!!P.spoil);}
@@ -1393,13 +1480,13 @@ const tmp=new V3(),fwd=new V3();
 function reset(){LV=applyDiff(lvl<0?RANDOM:LEVELS[lvl]);Object.assign(P,{t:0,wind:0,pos:new V3(0,LV.startY,160),yaw:0,pitch:0,roll:0,v:62,thr:.45,gear:false,gearT:0,fuel:LV.fuel,vy:0,td:null,warnT:0,alarm:'',wasNear:false,whooshT:0,newAch:[],coinsWon:0,dist:0,career:null,cS:0,cT:0,rings:0,prevX:0,prevY:62,prevZ:160,lastNose:null});
   ['emg','emgBtn','emgSeq','emgList','revB','chk','atc'].forEach(i=>$(i).classList.add('hide'));P.flapSet=0;P.spoil=false;P.rev=false;P.spoilDep=false;P.sxL=0;P.syL=0;P.featherT=0;BIRDS.list=[];P.goArounds=0;P.ga=0;P.climbT=0;P.dec=null;P.front=null;P.boost=0;P.goodCalls=0;P.paEmg=0;P.gaspT=-9;P.rec=[];gfx.storm(0);['dec','gaB','ils','rp'].forEach(i=>$(i).classList.add('hide'));$('fade').classList.remove('on');
   {const d=DIFF();$('flapB').classList.toggle('hide',!d.flaps);$('spoilB').classList.toggle('hide',!d.spoil);$('revB').classList.remove('on');$('chk').querySelector('ul').innerHTML=CHK().map(c=>`<li>${esc(c[0])}</li>`).join('');}P.emg=null;P.slow=0;P.events=[];P.holding=false;P.pow=1;P.pow2=1;P.fireBoost=0;P.extraLeak=0;P.extraBias=0;P.jam=false;P.handled=0;
-  setWreck(false);fireS.visible=true;for(const s of puffs)s.visible=false;debris.length=0;debrisIM.count=0;shock.visible=false;drops.length=0;P.flap=0;
+  setWreck(false);fireS.visible=true;for(const s of puffs)s.visible=false;debris.length=0;debrisIM.count=0;shock.visible=false;clearWreck();drops.length=0;P.flap=0;
   $('gearB').classList.remove('on','need');$('gearB').setAttribute('aria-label','גלגלי נחיתה למעלה');$('gearIcon').classList.add('hide');gear.scale.y=.01;gear.visible=false;
   placePlane();cam.position.copy(P.pos).add(new V3(0,6,24));camLook.copy(P.pos);}
 const AIRPORT=/^(Runway|RunwayGrass|RwyCenter|RwyEdgeLine|Threshold|EdgeLight|Approach|ControlTower)/;
 function prepareWorld(){
   const A=ATMOS[LV.atmo],ext=LV.city==='blender',theme=ext?'downtown':LV.city;
-  const opts={snow:!!A.snow,wet:!!A.rain,shafts:!!A.shafts,carrier:!!LV.carrier,len:LV.len,zStart:ext?BLENDER_END:30,obsGap:LV.obsGap,halfW:LV.halfW,ampMul:LV.ampMul,kAdd:LV.kAdd,seaRun:LV.seaRun,fireworks:!!LV.fireworks},key=[theme,LV.seed,opts.snow,opts.wet,opts.shafts,opts.carrier,opts.len,opts.zStart,opts.obsGap,opts.halfW,opts.ampMul,opts.kAdd,opts.seaRun,opts.fireworks].join('|');
+  const opts={snow:!!A.snow,wet:!!A.rain,shafts:!!A.shafts,carrier:!!LV.carrier,len:LV.len,zStart:ext?BLENDER_END:30,obsGap:LV.obsGap,halfW:LV.halfW,ampMul:LV.ampMul,kAdd:LV.kAdd,seaRun:LV.seaRun,fireworks:!!LV.fireworks,ditch:!!LV.ditch,highway:!!LV.highway},key=[theme,LV.seed,opts.ditch,opts.highway,opts.snow,opts.wet,opts.shafts,opts.carrier,opts.len,opts.zStart,opts.obsGap,opts.halfW,opts.ampMul,opts.kAdd,opts.seaRun,opts.fireworks].join('|');
   if(!gen||gen.key!==key){if(gen)gen.dispose();gen=buildCity(theme,LV.seed,renderer,opts);gen.key=key;scene.add(gen.group);}
   gfx.water(gen.group);
   blenderCity.visible=ext;
@@ -1407,7 +1494,7 @@ function prepareWorld(){
   blenderCity.traverse(o=>{if(o.isMesh&&AIRPORT.test(o.name))o.visible=!ext;});
   if(ext){boxes=blenderBoxes.filter(b=>!/ControlTower/.test(b.name)).concat(gen.boxes);const gc=gen.center;centerFn=z=>z>BLENDER_END?0:gc(z);CEIL=88;}
   else{boxes=gen.boxes;centerFn=gen.center;CEIL=gen.ceil;}
-  RWY.y=0;RWY.carrier=false;Object.assign(RWY,gen.rwy);CITY_END=gen.cityEnd;
+  RWY.y=0;RWY.carrier=false;RWY.water=false;RWY.highway=false;Object.assign(RWY,gen.rwy);$('chk').querySelector('ul').innerHTML=CHK().map(c=>`<li>${esc(c[0])}</li>`).join('');CITY_END=gen.cityEnd;
   let rl=gen.rings.slice();
   if(ext){ // rings through the Blender streets as well
     const bb=blenderBoxes,clear=(x,y,z)=>!bb.some(b=>x>b.min.x-8&&x<b.max.x+8&&y>b.min.y-8&&y<b.max.y+8&&z>b.min.z-8&&z<b.max.z+8);
@@ -1447,14 +1534,19 @@ function playIntro(){return new Promise(done=>{
   // if the film cannot start within 3 s (slow phone, no file), go straight to the game
   const guard=setTimeout(()=>{if(introV.currentTime<.05)end();},3000);
   const p=introV.play();if(p&&p.catch)p.catch(()=>{introV.muted=true;introV.play().catch(end);});});}
-async function begin(withIntro){if(!plane||introBusy)return;introBusy=true;snd.start();
-  try{const need=loadExtras();
+function waitBox(on){$('intro').classList.toggle('hide',!on);$('introV').style.visibility=on?'hidden':'';$('introSkip').style.display=on?'none':'';$('introWait').classList.toggle('hide',!on);}
+// build the next level's city while the player is still in the menu, so pressing Play starts at once
+function prebuild(){if(state!=='menu'||!plane||introBusy||!extras||!extras.done)return;
+  try{const keep=lvl,keepLV=LV;lvl=nextLvl();LV=applyDiff(LEVELS[lvl]);prepareWorld();lvl=keep;LV=keepLV;}catch(e){}}
+async function begin(withIntro){if(introBusy)return;introBusy=true;snd.start();
+  try{if(!plane){waitBox(true);await readyP;waitBox(false);}
+    if(DAILY){const k=todayKey();if(daily.day!==k){daily.day=k;daily.best=0;daily.tries=0;}daily.tries++;saveJ('el_daily',daily);}
+    const need=loadExtras();
     if(withIntro){const film=playIntro();
       // build the level behind the film (after the late models are in), so it starts instantly when the film ends
       need.then(()=>new Promise(r=>setTimeout(r,250))).then(()=>{if(introBusy&&!prepared)prepareLevel();});
       await film;}
-    if(!need.done){$('intro').classList.remove('hide');$('introV').style.visibility='hidden';$('introSkip').style.display='none';$('introWait').classList.remove('hide');
-      await need;$('intro').classList.add('hide');$('introV').style.visibility='';$('introSkip').style.display='';$('introWait').classList.add('hide');}
+    if(!need.done){waitBox(true);await need;waitBox(false);}
   }finally{introBusy=false;}
   start();}
 // Heavy part of starting a level (world, clouds, shader warm-up). Runs while the intro film plays, so the game is ready the moment it ends.
@@ -1466,24 +1558,52 @@ function prepareLevel(){if(!plane)return;$('brand').classList.add('hide');snd.st
 function snapChase(){const back=new V3(Math.sin(P.yaw)*22,6.5,Math.cos(P.yaw)*22);cam.position.copy(P.pos).add(back);
   camLook.copy(P.pos).add(new V3(-Math.sin(P.yaw)*30,1,-Math.cos(P.yaw)*30));cam.lookAt(camLook);}
 // Light part: hand control to the player.
-function start(){if(!plane)return;if(!prepared)prepareLevel();prepared=false;state='fly';
+function start(){if(!plane)return;if(!prepared)prepareLevel();prepared=false;state='fly';adsGameStarted();
   snapChase();showBanner();
   if(introHandoff){cam.fov=filmFov();cam.updateProjectionMatrix();P.fovEase={from:cam.fov,t:0};introHandoff=false;
     ['hud','ctrl','hint','banner','snd','ringC','viewB','windG'].forEach(i=>{const el=$(i);if(!el)return;el.classList.remove('softIn');void el.offsetWidth;el.classList.add('softIn');});}
   else P.fovEase=null;
   setTimeout(()=>{if(state==='fly')pa(RWY.carrier?'גבירותיי ורבותיי, כאן הקברניט. אנחנו בדרך לנחיתה על נושאת מטוסים – נא להדק חגורות.':'גבירותיי ורבותיי, כאן הקברניט. אנחנו מתחילים בגישה למסלול. נא להדק חגורות ולהישאר במקומות.');},7000);
-  setTimeout(()=>{if(state==='fly')say(RWY.carrier?'מגדל: נושאת המטוסים מוכנה לקלוט אותך. טוס מעל העיר אל הים.':'מגדל לטיסת חירום: ראינו אש במנוע אחת. טוס לאורך השדרה, המסלול פנוי בשבילך.');},1800);
+  setTimeout(()=>{if(state==='fly')say(RWY.carrier?'מגדל: נושאת המטוסים מוכנה לקלוט אותך. טוס מעל העיר אל הים.':RWY.water?'מגדל לטיסת חירום: שדה התעופה רחוק מדי. טוס מעל העיר אל המפרץ ונחת על המים.':RWY.highway?'מגדל לטיסת חירום: המסלול סגור. המשטרה מפנה לך את הכביש המהיר שאחרי העיר.':'מגדל לטיסת חירום: ראינו אש במנוע אחת. טוס לאורך השדרה, המסלול פנוי בשבילך.');},1800);
   $('windG').style.display=LV.wind||LV.gust?'block':'none';$('snd').classList.remove('hide');$('ringC').classList.remove('hide');$('viewB').classList.remove('hide');$('viewB').textContent=view==='cockpit'?'מבחוץ':'תא טייס';['start','end'].forEach(i=>$(i).classList.add('hide'));
   ['hud','ctrl','hint'].forEach(i=>$(i).classList.remove('hide'));}
 // Each city has its own lights and fog, so the explosion's shaders differ per level. Draw the effects once, tiny and hidden,
 // when the level starts – otherwise the first crash pauses the game while the phone compiles them.
-function prewarmFx(){const at=P.pos.clone();
+function prewarmFx(){const at=P.pos.clone();if(model)planeChunks(model);
   ddm.position.copy(at);ddm.scale.setScalar(.001);ddm.updateMatrix();debrisIM.setMatrixAt(0,ddm.matrix);debrisIM.instanceMatrix.needsUpdate=true;debrisIM.count=1;
   shock.position.copy(at);shock.scale.setScalar(.001);shock.visible=true;shockT=9;
-  for(const k of ['fire','smoke','spark','vapor'])emit(at.clone(),new V3(),.3,.001,k);
-  try{renderer.compileAsync?renderer.compileAsync(scene,cam).catch(()=>{}):renderer.compile(scene,cam);}catch(e){}
-  setTimeout(()=>{if(!debris.length)debrisIM.count=0;if(shockT>=1)shock.visible=false;},700);}
-$('again').addEventListener('click',()=>begin(false));
+  for(const m of [shockG,scorch]){m.position.copy(at);m.scale.setScalar(.001);m.visible=true;}
+  for(const k of ['fire','smoke','spark','vapor','blast'])emit(at.clone(),new V3(),.3,.001,k);
+  try{renderer.compile(scene,cam);}catch(e){}   // starts the shader builds; nothing waits on them
+  setTimeout(()=>{if(!debris.length){debrisIM.count=0;shockG.visible=false;scorch.visible=false;}if(shockT>=1)shock.visible=false;},700);}
+/* ---------- ads between games (Google H5 Games Ads) ----------
+   Off until ADS.client holds the AdSense publisher id ("ca-pub-…"). Nothing is loaded and nothing changes while it is empty.
+   An ad may show only when a game has just ended and the player presses Again / Next / Menu, and never more often than the limits below. */
+const ADS={client:'',          // ← the publisher id goes here once AdSense approves the site
+  test:false,                  // true = Google's fake test ads
+  minGap:90,                   // seconds between two ads, at least
+  skipFirst:3,                 // no ads at all during a new player's first games
+  afterQuick:25,               // a game that ended sooner than this (a quick crash) never triggers an ad
+  last:0,started:0,busy:false,ready:false};
+function adsInit(){if(!ADS.client||ADS.ready)return;ADS.ready=true;
+  window.adsbygoogle=window.adsbygoogle||[];
+  const sc=document.createElement('script');sc.async=true;sc.crossOrigin='anonymous';sc.src='https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client='+ADS.client;
+  sc.setAttribute('data-ad-client',ADS.client);sc.setAttribute('data-ad-frequency-hint',ADS.minGap+'s');if(ADS.test)sc.setAttribute('data-adbreak-test','on');
+  document.head.appendChild(sc);
+  window.adsbygoogle.push({preloadAdBreaks:'on',sound:snd.on?'on':'off'});}
+addEventListener('el-ready',()=>setTimeout(adsInit,3000));   // only after the game itself is up
+const adsGames=()=>{try{return +localStorage.getItem('el_games')||0;}catch(e){return 0;}};
+function adsGameStarted(){ADS.started=performance.now();try{localStorage.setItem('el_games',adsGames()+1);}catch(e){}}
+// run `go` – after an ad when one is due and available, straight away otherwise
+function adGate(name,go){const now=performance.now();
+  if(!ADS.ready||ADS.busy||adsGames()<=ADS.skipFirst||now-ADS.last<ADS.minGap*1000||now-ADS.started<ADS.afterQuick*1000||!navigator.onLine)return go();
+  ADS.busy=true;let done=false;const fin=()=>{if(done)return;done=true;ADS.busy=false;clearTimeout(guard);go();};
+  const guard=setTimeout(fin,1500);   // blocked or slow: never keep the player waiting
+  try{window.adsbygoogle.push({type:'next',name,
+    beforeAd:()=>{clearTimeout(guard);ADS.last=performance.now();if(snd.master)snd.master.gain.setTargetAtTime(0,snd.ctx.currentTime,.03);},
+    afterAd:()=>{if(snd.master)snd.master.gain.setTargetAtTime(snd.on?.9:0,snd.ctx.currentTime,.05);},
+    adBreakDone:fin});}catch(e){fin();}}
+$('again').addEventListener('click',()=>adGate('again',()=>begin(false)));
 {const b=$('emgBtn');
   b.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();const em=P.emg;if(!em)return;b.classList.add('held');
     if(em.E.mode==='hold')P.holding=true;
@@ -1492,8 +1612,8 @@ $('again').addEventListener('click',()=>begin(false));
     if(em.E.mode==='pump'){P.pump++;snd.click();buzz(15);}});
   const up=()=>{b.classList.remove('held');P.holding=false;};
   b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);}
-$('next').addEventListener('click',()=>{if(lvl<0)RANDOM=makeRandom();else lvl=Math.min(LEVELS.length-1,lvl+1);begin(true);});
-$('menuB').addEventListener('click',()=>{state='menu';showMain();paintCoins();snd.setMusic('sunset');$('brand').classList.remove('hide');setWreck(false);fireS.visible=true;gfx.fogDefault();$('end').classList.add('hide');$('start').classList.remove('hide');renderLevels();});
+$('next').addEventListener('click',()=>adGate('next',()=>{if(lvl<0){if(!DAILY)RANDOM=makeRandom();}else lvl=Math.min(LEVELS.length-1,lvl+1);begin(true);}));
+$('menuB').addEventListener('click',()=>adGate('menu',()=>{setTimeout(prebuild,1500);state='menu';showMain();paintCoins();snd.setMusic('sunset');$('brand').classList.remove('hide');setWreck(false);fireS.visible=true;gfx.fogDefault();$('end').classList.add('hide');$('start').classList.remove('hide');renderLevels();}));
 
 function placePlane(){plane.position.copy(P.pos);plane.rotation.set(P.pitch,P.yaw,-P.roll,'YXZ');plane.updateMatrixWorld(true);}
 const _pb=new THREE.Box3(),_sr=new THREE.Ray(),_sh=new V3();
@@ -1507,9 +1627,9 @@ const prettyHit=n=>HIT[n]?HIT[n]:/Skybridge/.test(n)?'גשר בין המגדלי
 // and switching a light off by hiding it makes every lit material recompile – a visible freeze right at the explosion.
 function setWreck(h){if(!!P.wreck===h)return;P.wreck=h;
   for(const c of plane.children){if(landingSpot&&(c===landingSpot||c===landingSpot.target))continue;if(h){c.userData.wasVis=c.visible;c.visible=false;}else c.visible=c.userData.wasVis!==false;}}
-function crash(reason){LOOK.at.set(0,-999,0);if(state!=='fly'&&state!=='roll')return;state='crash';shake=1.4;['emg','emgBtn','chk'].forEach(i=>$(i).classList.add('hide'));P.emg=null;$('gearIcon').classList.add('hide');$('gearB').classList.remove('need');snd.crash();buzz([90,40,160]);
+function crash(reason){LOOK.at.set(0,-999,0);if(state!=='fly'&&state!=='roll')return;state='crash';shake=2.6;P.slowX=.5;['emg','emgBtn','chk'].forEach(i=>$(i).classList.add('hide'));P.emg=null;$('gearIcon').classList.add('hide');$('gearB').classList.remove('need');snd.crash();buzz([140,40,220,60,120]);
   P.crashV=new V3(-Math.sin(P.yaw)*Math.cos(P.pitch),Math.sin(P.pitch),-Math.cos(P.yaw)*Math.cos(P.pitch)).multiplyScalar(P.v||0);explode(P.pos.clone(),P.crashV);P.coinsWon=P.rings*2;meta.addCoins(P.coinsWon);careerRecord(false);
-  setWreck(true);fireS.visible=false;endTimer=1.6;['revB','emgSeq','emgList'].forEach(i=>$(i).classList.add('hide'));
+  setWreck(true);fireS.visible=false;endTimer=2.7;['revB','emgSeq','emgList'].forEach(i=>$(i).classList.add('hide'));
   showEnd(false,'התרסקות',reason,[]);}
 
 function showEnd(win,title,reason,stats,score){
@@ -1519,9 +1639,11 @@ function showEnd(win,title,reason,stats,score){
     if(win&&lvl>=0&&st===3)sticker('l'+lvl);
     if(LEVELS.every((_,i)=>stars[i]>0))achieve('captain');
     const best=lvl>=0?bests[lvl]||0:score;
-    $('next').classList.toggle('hide',!(lvl<0||(win&&lvl<LEVELS.length-1)));$('next').textContent=lvl<0?'עיר חדשה':'לשלב הבא';
+    $('next').classList.toggle('hide',!(lvl<0||(win&&lvl<LEVELS.length-1)));$('next').textContent=DAILY?'לנסות שוב':lvl<0?'עיר חדשה':'לשלב הבא';
     $('banner').classList.add('hide');
-    const extra=[['מטבעות','+'+(P.coinsWon||0)]].concat(P.newAch&&P.newAch.length?[['הישגים חדשים',P.newAch.join(', ')]]:[]);
+    let dRows=[];if(win&&DAILY){const r=dailyWin(score);if(r.first){meta.addCoins(60);P.coinsWon=(P.coinsWon||0)+60;}
+      dRows=[['אתגר יומי – שיא היום',daily.best+(r.rec?' ★ שיא חדש':'')],['ניסיונות היום',daily.tries],['רצף ימים',daily.streak]];}
+    const extra=dRows.concat([['מטבעות','+'+(P.coinsWon||0)]]).concat(P.newAch&&P.newAch.length?[['הישגים חדשים',P.newAch.join(', ')]]:[]);
     const rows0=[[lvl<0?'עיר':'שלב',lvl<0?cityName(LV.city)+' · '+ATMOS[LV.atmo].label:(lvl+1)+' – '+LV.name]].concat(stats,win?(lvl<0?[['ניקוד',score]]:[['ניקוד',score],['שיא בשלב',best]]):[]);
     const rows=rows0.concat(extra);
     $('endS').innerHTML=rows.map(r=>`<span>${r[0]}</span><span>${r[1]}</span>`).join('');$('endS').classList.toggle('hide',!rows.length);
@@ -1592,46 +1714,56 @@ function fly(dt){
   if(Math.abs(P.pos.x)>265)return crash('סטית רחוק מדי מהנתיב');
   if(P.pos.z<RWY.z1)return crash('פספסת את המסלול');
   // go around: from short final you can abort, climb away and come back for another try
-  {const fin=P.pos.z<RWY.thr+700&&P.pos.z>RWY.thr-200&&(P.goArounds||0)<2,unstable=fin&&(P.v>66||P.vy<-6||Math.abs(P.pos.x)>RWY.x*.8||(P.pos.z<RWY.thr+300&&P.gearT<.9));
+  {const fin=P.pos.z<RWY.thr+700&&P.pos.z>RWY.thr-200&&(P.goArounds||0)<2,unstable=fin&&(P.v>66||P.vy<-6||Math.abs(P.pos.x)>RWY.x*.8||(P.pos.z<RWY.thr+300&&(RWY.water?P.gearT>.1:P.gearT<.9)));
    $('gaB').classList.toggle('hide',!fin);$('gaB').classList.toggle('urge',unstable);if(unstable&&P.pos.z<RWY.thr+500)warns.unshift('גישה לא יציבה – לגשת שוב!');}
-  const needGear=P.pos.z<RWY.thr+600&&P.gearT<.95&&!P.gear;
+  const needGear=!RWY.water&&P.pos.z<RWY.thr+600&&P.gearT<.95&&!P.gear;
+  if(RWY.water&&P.pos.z<RWY.thr+900&&(P.gear||P.gearT>.1))warns.unshift('נחיתה על מים – גלגלים למעלה!');
   $('gearB').classList.toggle('need',needGear);$('gearIcon').classList.toggle('hide',!needGear);
   if(P.pos.z<RWY.thr+700&&P.pos.z>RWY.z1&&P.v>66)warns.push('מהר מדי לנחיתה – הורד מצערת');
   if(P.fuel<=0)warns.push('נגמר הדלק – גלוש למסלול');else if(P.fuel<20)warns.push('דלק נמוך');
   if(minY-gY<25&&P.vy<-6)warns.push('ירידה מהירה מדי!');
   if(minY<=gY+.12){
     const onR=deckXZ;
-    if(!onR)return crash(P.pos.z>CITY_END?(THEMES[LV.city]&&THEMES[LV.city].water?'נפלת למים':'התרסקת ברחובות העיר'):RWY.carrier?'נפלת לים':'נחתת מחוץ למסלול');
+    if(!onR)return crash(RWY.water&&P.pos.z<=CITY_END?'נחתת מחוץ לאזור החילוץ':RWY.highway&&P.pos.z<=CITY_END?'נחתת מחוץ לכביש':P.pos.z>CITY_END?(THEMES[LV.city]&&THEMES[LV.city].water?'נפלת למים':'התרסקת ברחובות העיר'):RWY.carrier?'נפלת לים':'נחתת מחוץ למסלול');
+    if(RWY.water){   // ditching: belly first, wings level, slow and soft
+      if(P.gearT>.1)return crash('הגלגלים היו למטה – המטוס התהפך במים');
+      if(P.vy<-4)return crash(`נגיעה קשה מדי במים (${(-P.vy).toFixed(1)} מ׳/ש׳)`);
+      if(Math.abs(P.roll)>.16)return crash('הכנף נגעה במים והמטוס הסתחרר');
+      if(P.v>60)return crash('מהיר מדי לנחיתה על מים');
+    }else{
     if(P.gearT<.9)return crash('נחיתת גחון – שכחת להוריד גלגלים');
     if(P.vy<-5.5)return crash(`נחיתה קשה מדי (${(-P.vy).toFixed(1)} מ׳/ש׳)`);
-    if(Math.abs(P.roll)>.3)return crash('הכנף נגעה במסלול');
+    if(Math.abs(P.roll)>.3)return crash(RWY.highway?'הכנף נגעה בכביש':'הכנף נגעה במסלול');
+    }
     if(P.v>66)return crash('מהיר מדי לנחיתה – הורד מצערת');
     P.td={wall:performance.now()/1000,time:P.t,sink:-P.vy,off:Math.abs(P.pos.x),dist:RWY.thr-P.pos.z,fuel:P.fuel};state='roll';P.spoilDep=!!P.spoil;
-    if(DIFF().flaps){$('revB').classList.remove('hide');$('chk').classList.add('hide');}
+    if(DIFF().flaps&&!RWY.water){$('revB').classList.remove('hide');$('chk').classList.add('hide');}
     snd.touchdown(Math.min(1,P.td.sink/5));buzz(40);
     // tyres hit the runway at speed: two puffs of white rubber smoke
-    if(!RWY.carrier)for(const gp of [GPTS[1],GPTS[2]]){if(!gp)continue;const w=plane.localToWorld(gp.clone());w.y=Math.max(.3,w.y);
+    if(RWY.water){for(let i=0;i<34;i++)emit(P.pos.clone().add(new V3((Math.random()-.5)*14,-1,(Math.random()-.5)*10)),new V3((Math.random()-.5)*7,3+Math.random()*6,-P.v*.1),2+Math.random()*2,1.6+Math.random(),'vapor');}
+    else if(!RWY.carrier)for(const gp of [GPTS[1],GPTS[2]]){if(!gp)continue;const w=plane.localToWorld(gp.clone());w.y=Math.max(.3,w.y);
       for(let i=0;i<9;i++)emit(w.clone().add(new V3((Math.random()-.5)*.8,Math.random()*.4,(Math.random()-.5)*1.5)),new V3((Math.random()-.5)*1.6,.6+Math.random()*.9,-P.v*.12+Math.random()*3),1.3+Math.random()*.8,1.4+Math.random(),'vapor');}
     shake=.2+P.td.sink*.08;for(let i=0;i<10;i++)emit(P.pos.clone().add(new V3((Math.random()-.5)*4,0,0)),new V3(0,1,0),1.2,2.5,false);
   }
-  P.alarm=(minY<25&&P.vy<-6)||near?'pull':P.v<37?'stall':(P.pos.z<RWY.thr+600&&!P.gear)?'gear':P.pos.y>CEIL?'ceil':P.fuel<20?'fuel':'';
+  P.alarm=(minY<25&&P.vy<-6)||near?'pull':P.v<37?'stall':(P.pos.z<RWY.thr+600&&!P.gear&&!RWY.water)?'gear':P.pos.y>CEIL?'ceil':P.fuel<20?'fuel':'';
   setWarn(warns);
 }
 function roll(dt){
   P.roll+=(0-P.roll)*Math.min(1,dt*4);P.pitch+=(0-P.pitch)*Math.min(1,dt*3);
   P.yaw+=-(inp.sx+((keys.ArrowLeft||keys.KeyA)?-1:(keys.ArrowRight||keys.KeyD)?1:0))*.12*dt;
-  const man=DIFF().flaps,dec=RWY.carrier?24:man?5.5+(P.rev?7:0)+(P.spoilDep?3:0):8;
+  const man=DIFF().flaps,dec=RWY.water?15:RWY.carrier?24:man?5.5+(P.rev?7:0)+(P.spoilDep?3:0):8;
   P.v=Math.max(0,P.v-dec*dt);   // on the carrier the arresting wire stops you fast; captain/ace brake with reverse thrust and spoilers
   fwd.set(-Math.sin(P.yaw),0,-Math.cos(P.yaw));P.pos.addScaledVector(fwd,P.v*dt);
-  P.pos.y+=((RWY.y||0)+GEAR_Y+.12-P.pos.y)*Math.min(1,dt*6);P.vy=0;placePlane();
-  if(Math.random()<.4)emit(P.pos.clone().add(new V3(0,-2,3)),new V3(0,.6,2),1,1.5,false);
-  if(Math.abs(P.pos.x)>RWY.x+1)return crash(RWY.carrier?'גלשת מצד הסיפון לים':'יצאת מהמסלול לדשא');
-  if(P.pos.z<RWY.z1&&P.v>2)return crash(RWY.carrier?'עברת את קצה הסיפון':'גלשת מסוף המסלול');
+  P.pos.y+=((RWY.y||0)+(RWY.water?Math.max(.6,-PTS[4].y*S*.75)+Math.sin(P.t*2.2)*.12:GEAR_Y+.12)-P.pos.y)*Math.min(1,dt*6);P.vy=0;placePlane();
+  if(RWY.water){if(P.v>3)for(const sd of [-1,1])emit(P.pos.clone().add(new V3(sd*3,-.6,2)),new V3(sd*(2+Math.random()*3),1.5+Math.random()*2.5,-P.v*.15),1.4+P.v*.04,1.2,'vapor');}
+  else if(Math.random()<.4)emit(P.pos.clone().add(new V3(0,-2,3)),new V3(0,.6,2),1,1.5,false);
+  if(Math.abs(P.pos.x)>RWY.x+1)return crash(RWY.water?'יצאת מאזור החילוץ':RWY.highway?'ירדת מהכביש לתעלה':RWY.carrier?'גלשת מצד הסיפון לים':'יצאת מהמסלול לדשא');
+  if(P.pos.z<RWY.z1&&P.v>2)return crash(RWY.water?'יצאת מאזור החילוץ':RWY.highway?'נכנסת למחסום המשטרה':RWY.carrier?'עברת את קצה הסיפון':'גלשת מסוף המסלול');
   if(P.v<=0){state='win';snd.win();const t=P.td;
     const par=(160-RWY.thr)/62,tb=Math.round(Math.max(-150,Math.min(200,(par-t.time)*12)));
     const pro=(P.rev?30:0)+(P.spoilDep?20:0);$('revB').classList.add('hide');
     const base=Math.max(100,Math.round(1000-t.sink*70-t.off*12-Math.max(0,t.dist-150)*.6+t.fuel*1.5+tb+(P.handled||0)*60+(P.chk?40:0)+pro-(P.goArounds||0)*90+(P.goodCalls||0)*40));
-    say('מגדל: נחיתה יפה! צוותי החירום בדרך אליך.');
+    say(RWY.water?'מגדל: נחתת על המים! סירות החילוץ כבר בדרך אליך.':RWY.highway?'מגדל: מדהים, נחתת על הכביש! המשטרה וצוותי החירום אצלך.':'מגדל: נחיתה יפה! צוותי החירום בדרך אליך.');
     setTimeout(()=>snd.applause&&snd.applause(P.stars/3,P.stars===3),400);setTimeout(()=>pa(P.stars===3?'גבירותיי ורבותיי, ברוכים הבאים. תודה על הסבלנות – ותודה על מחיאות הכפיים!':'גבירותיי ורבותיי, נחתנו בשלום. נא להישאר במקומות עד לעצירה מלאה.'),4200);
     const ratio=RINGS.length?P.rings/RINGS.length:1,rp=P.rings*25,score=base+rp;
     P.stars=base>=850&&ratio>=.7?3:base>=600&&ratio>=.4?2:1;if(DIFF().spoil&&!P.chk&&P.stars===3)P.stars=2;   // ace: three stars only with the full checklist
@@ -1662,6 +1794,7 @@ let last=performance.now(),smokeAcc=0,menuT=0;
 function loop(now){
   let dt=Math.min(.05,(now-last)/1000);last=now;
   if(P.slow>0&&state==='fly'){P.slow-=dt;dt*=.4;}
+  if(P.slowX>0&&state==='crash'){P.slowX-=dt;dt*=.3;}   // half a second of slow motion on the blast
   if(state==='fly')fly(dt);else if(state==='roll')roll(dt);else if(state==='replay')updReplay(dt);
   if(state==='fly'||state==='roll')recFrame();
   else if(state==='menu'){menuT+=dt;P.pos.set(Math.sin(menuT*.25)*8,58+Math.sin(menuT*.4)*2,120-menuT*5%240);P.roll=Math.sin(menuT*.25)*.12;P.pitch=.03;P.yaw=0;P.gearT=0;placePlane();}
@@ -1690,7 +1823,7 @@ function loop(now){
   fwd.set(-Math.sin(P.yaw),Math.sin(P.pitch)*.6,-Math.cos(P.yaw));
   camLook.lerp(P.pos.clone().addScaledVector(fwd,30).add(new V3(0,1,0)),1-Math.exp(-dt*6));
   const inCock=view==='cockpit'&&(state==='fly'||state==='roll');
-  model.visible=!inCock;cockC.classList.toggle('hide',!inCock);$('hud').classList.toggle('hide',inCock||!(state==='fly'||state==='roll'));
+  model.visible=!inCock&&!P.wreck;cockC.classList.toggle('hide',!inCock);$('hud').classList.toggle('hide',inCock||!(state==='fly'||state==='roll'));
   heroLight.intensity=0;
   if(state==='menu'){const tt=performance.now()/1000,th=Math.sin(tt*.12)*1.05,dist=21+Math.sin(tt*.09)*3;
     // camera sweeps across the sunlit front of the plane (the sunset is ahead, so this side is lit, not a silhouette)
@@ -1712,6 +1845,8 @@ function loop(now){
   if(!(title.running&&(menuSkip=(menuSkip+1)%20)))gfx.render(state==='fly'||state==='roll'||state==='replay');
   if(P.snap){P.snap=0;takePhoto();}
 }
+// the menu is on screen before any model has loaded; Play waits for the models only if they are not in yet
+$('loadBox').classList.add('hide');renderLevels();showMain();
 }
 </script>
 <script>if('serviceWorker' in navigator){let r=0;const go=()=>{if(r++)return;navigator.serviceWorker.register('sw.js').catch(()=>{});};addEventListener('el-ready',()=>setTimeout(go,4000));addEventListener('load',()=>setTimeout(go,25000));}</script>
