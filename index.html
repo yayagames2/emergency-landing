@@ -444,7 +444,7 @@ button.rank{cursor:pointer;text-align:start}button.rank:active{transform:scale(.
 </div>
 
 <script type="module">
-import {tr,LANG,LANGS,setLang} from './i18n.js';
+import {tr,LANG,LANGS,setLang,VOICE} from './i18n.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
@@ -561,6 +561,8 @@ function buildGear(){
 /* ---------- moving parts of the Blender plane ---------- */
 const PP={gear:[],flaps:[],fans:{},strobes:[],beacons:[],landing:[]};let landingSpot=null;
 function setupPlaneParts(){
+  // paint that picks up the sky: a glossier skin on every plane, done once per model
+  if(!model.userData.sheen){model.userData.sheen=1;model.traverse(o=>{if(o.isMesh)for(const m of [].concat(o.material)){if(!m||!m.isMeshStandardMaterial||m.transparent)continue;m.envMapIntensity=1.5;if(m.roughness>.45&&m.metalness<.5)m.roughness=.4;}});}
   const n=k=>model.getObjectByName(k);
   PP.gear=['NoseGear','MainGear_L','MainGear_R'].map(n).filter(Boolean);
   if(PP.gear.length){gear={set visible(v){PP.gear.forEach(g=>g.visible=v);},scale:{set y(v){PP.gear.forEach(g=>g.scale.y=v);}}};}
@@ -1271,14 +1273,19 @@ const EMG={
     atc:'מגדל: אנחנו לא רואים את הגלגלים שלך יורדים. נסה משאבה ידנית.',ok:'מגדל: שלושה ירוקים, הגלגלים נעולים.',bad:'מגדל: הגלגלים עדיין לא נעולים!'}
 };
 let tts=(()=>{try{return localStorage.getItem('el_tts')!=='0';}catch(e){return true;}})();
-{const L=LANGS.find(l=>l[0]===LANG)||LANGS[0];$('optLang').textContent='🌐 '+L[1];$('optLang').addEventListener('click',()=>{const i=LANGS.findIndex(l=>l[0]===LANG);setLang(LANGS[(i+1)%LANGS.length][0]);});}
+{const L=LANGS.find(l=>l[0]===LANG)||LANGS[0];$('optLang').textContent='🌐 '+L[1];$('optLang').addEventListener('click',()=>{   // a small list of languages to pick from
+    let b=$('langPick');if(b){b.remove();return;}
+    b=document.createElement('div');b.id='langPick';b.setAttribute('role','dialog');b.style.cssText='position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#0009;padding:16px';
+    const c=document.createElement('div');c.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;width:min(92vw,460px);background:#1b1530;border:1px solid #ffffff30;border-radius:18px;padding:16px';
+    for(const [code,name] of LANGS){const x=document.createElement('button');x.className='opt';x.textContent=name;x.lang=code;x.setAttribute('aria-pressed',code===LANG);x.addEventListener('click',e=>{e.stopPropagation();if(code===LANG)b.remove();else setLang(code);});c.appendChild(x);}
+    b.appendChild(c);b.addEventListener('click',()=>b.remove());document.body.appendChild(b);});}
 const paintTts=()=>{$('optTts').textContent='קול המגדל: '+(tts?'פועל':'כבוי');$('optTts').setAttribute('aria-pressed',tts);};paintTts();
 $('optTts').addEventListener('click',()=>{tts=!tts;try{localStorage.setItem('el_tts',tts?'1':'0');}catch(e){}paintTts();if(tts)say('מגדל: בדיקת קשר, שומע אותך.');});
 function say(text,cap){
   const el=$('atc');el.classList.toggle('cap',!!cap);el.querySelector('span').textContent=text;el.classList.remove('hide');el.classList.remove('fade');void el.offsetWidth;el.classList.add('show');
   clearTimeout(say.t);say.t=setTimeout(()=>el.classList.add('fade'),5200);snd.radio&&snd.radio();
-  if(tts&&snd.on&&window.speechSynthesis){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(tr(text.replace(/^(מגדל|קברניט)[^:]*:\s*/,'')));u.lang=LANG==='he'?'he-IL':'en-US';u.rate=cap?1:1.08;u.pitch=cap?.72:.9;u.volume=.9;
-    const v=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith(LANG==='he'?'he':'en'));if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}}
+  if(tts&&snd.on&&window.speechSynthesis){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(tr(text.replace(/^(מגדל|קברניט)[^:]*:\s*/,'')));u.lang=VOICE;u.rate=cap?1:1.08;u.pitch=cap?.72:.9;u.volume=.9;
+    const v=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith(LANG));if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}}
 }
 // the captain talks to the cabin (chime first)
 function pa(text){snd.chime&&snd.chime();setTimeout(()=>{if(state==='fly'||state==='roll'||state==='win'||state==='replay')say('קברניט: '+text,true);},1300);}

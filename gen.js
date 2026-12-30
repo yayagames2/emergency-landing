@@ -117,9 +117,15 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
 
   function seaMat() {
     if (opts.seaMat) return opts.seaMat;
-    const wc = document.createElement('canvas'); wc.width = wc.height = 256; { const x = wc.getContext('2d'); x.fillStyle = 'rgb(128,128,255)'; x.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 900; i++) { const px = R() * 256, py = R() * 256, rr = 3 + R() * 14, g = x.createRadialGradient(px - rr * .3, py - rr * .3, 0, px, py, rr);
-        g.addColorStop(0, 'rgba(160,160,255,.5)'); g.addColorStop(1, 'rgba(100,100,255,0)'); x.fillStyle = g; x.beginPath(); x.ellipse(px, py, rr * 1.8, rr * .6, 0, 0, 7); x.fill(); } }
+    // a real tiling wave normal map: a sum of sine swells (integer frequencies, so it tiles) turned into surface normals
+    const wc = document.createElement('canvas'); wc.width = wc.height = 256; { const N = 256, x = wc.getContext('2d'), im = x.createImageData(N, N), W = [];
+      for (let i = 0; i < 22; i++) { const kx = Math.round((R() - .5) * 26), ky = Math.round((R() - .2) * 22) || 1, k = Math.hypot(kx, ky) || 1; W.push([kx, ky, 1.25 / k, R() * 6.283]); }
+      const H = new Float32Array(N * N), T = 6.2832 / N;
+      for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) { let h = 0; for (const w of W) h += w[2] * Math.sin((w[0] * px + w[1] * py) * T + w[3]); H[py * N + px] = h; }
+      for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) { const l = H[py * N + (px + N - 1) % N], r = H[py * N + (px + 1) % N], u = H[((py + N - 1) % N) * N + px], d = H[((py + 1) % N) * N + px];
+        let nx = (l - r) * 1.6, ny = (u - d) * 1.6, nz = 1; const s = 1 / Math.hypot(nx, ny, nz), o = (py * N + px) * 4;
+        im.data[o] = (nx * s * .5 + .5) * 255; im.data[o + 1] = (ny * s * .5 + .5) * 255; im.data[o + 2] = (nz * s * .5 + .5) * 255; im.data[o + 3] = 255; }
+      x.putImageData(im, 0, 0); }
     const wn = new THREE.CanvasTexture(wc); wn.wrapS = wn.wrapT = THREE.RepeatWrapping; wn.repeat.set(60, 140);
     const wm = new THREE.MeshStandardMaterial({ color: snow ? 0x2c3e4c : 0x0a2a3c, roughness: .05, metalness: 0, normalMap: wn, normalScale: new THREE.Vector2(.6, .6), envMapIntensity: 1.8 });
     wm.name = 'Water'; disposables.push(wn, wm); opts.waterTex = wn; opts.seaMat = wm; return wm;
@@ -500,6 +506,8 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
     const LX = 46, Z1 = R0 - 900, buoys = [], lamps = [];
     for (let z = R0 + 120; z >= Z1; z -= 45) for (const x of [-LX, LX]) { buoys.push([x, .9, z]); lamps.push([x, 2.6, z]); }
     instanced(new THREE.CylinderGeometry(1.1, 1.5, 2.2, 10), std(0xff6a1a, .5), buoys, (a, d) => d.position.set(...a), false);
+    { const fm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .32, depthWrite: false }); disposables.push(fm);   // foam around every buoy
+      instanced(new THREE.RingGeometry(1.5, 3.4, 20).rotateX(-Math.PI / 2), fm, buoys, (a, d) => d.position.set(a[0], .14, a[2]), false); }
     instanced(new THREE.SphereGeometry(.55, 8, 6), glow(4, 1.6, .3), lamps, (a, d) => d.position.set(...a), false);
     for (const x of [-LX, LX]) for (const z of [RTHR, Z1]) { add(boxMesh(1, 9, 1, x, 4.5, z, std(0xffffff, .6)), false); add(boxMesh(2.2, 2.2, 2.2, x, 9.6, z, glow(.4, 4, .6)), false); }   // green gates: start and end of the lane
     const hullW = std(0xf2f2f2, .5), cabO = std(0xff5a1f, .5), hullD = std(0x26313d, .7);

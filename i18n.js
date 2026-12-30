@@ -190,14 +190,20 @@ const EN = {
   "מגדל לטיסת חירום: המסלול סגור. המשטרה מפנה לך את הכביש המהיר שאחרי העיר.": "Tower to emergency flight: the runway is closed. Police are clearing the motorway beyond the city for you.",
   "גלגלים למעלה": "Gear up"
 };
-const DICTS = { en: EN };
-export const LANGS = [['he', 'עברית'], ['en', 'English']];
+export const LANGS = [['he', 'עברית'], ['en', 'English'], ['es', 'Español'], ['pt', 'Português'], ['fr', 'Français'], ['de', 'Deutsch'], ['ru', 'Русский']];
+const CODES = LANGS.map(l => l[0]);
 
 const saved = (() => { try { return localStorage.getItem('el_lang'); } catch (e) { return null; } })();
-export const LANG = saved && (saved === 'he' || DICTS[saved]) ? saved : /^he|^iw/i.test(navigator.language || 'he') ? 'he' : 'en';
+const nav = (navigator.language || 'he').toLowerCase().slice(0, 2);
+export const LANG = saved && CODES.includes(saved) ? saved : nav === 'iw' ? 'he' : CODES.includes(nav) ? nav : 'en';
+// the voice to ask the phone for when the tower or the captain speaks
+export const VOICE = { he: 'he-IL', en: 'en-US', es: 'es-ES', pt: 'pt-BR', fr: 'fr-FR', de: 'de-DE', ru: 'ru-RU' }[LANG];
 export function setLang(l) { try { localStorage.setItem('el_lang', l); } catch (e) {} location.reload(); }
 
-const D = DICTS[LANG];
+// every language but English is a small file of its own (lang/xx.js) holding the translations in the order of EN's keys,
+// so a player only downloads the one language they use; a missing line falls back to English
+let D = LANG === 'he' ? null : EN;
+if (LANG !== 'he' && LANG !== 'en') { try { const arr = (await import('./lang/' + LANG + '.js')).default, ks = Object.keys(EN); D = {}; ks.forEach((k, i) => { D[k] = arr[i] ?? EN[k]; }); } catch (e) { D = EN; } }
 let RX = null; const cache = new Map();
 if (D) {
   const keys = Object.keys(D).sort((a, b) => b.length - a.length);

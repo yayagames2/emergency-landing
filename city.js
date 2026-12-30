@@ -352,25 +352,35 @@ export function setupGraphics(renderer, scene, cam) {
 
   const reflRT = new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType }), mirror = new THREE.PerspectiveCamera(), reflM = new THREE.Matrix4();
   const waterMats = new Set(), WATER_Y = .06, clipUp = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER_Y + .02)];
-  const reflU = { tRefl: { value: reflRT.texture }, reflMat: { value: reflM }, reflOn: { value: 0 } };
+  const reflU = { tRefl: { value: reflRT.texture }, reflMat: { value: reflM }, reflOn: { value: 0 }, uT: { value: 0 } };
   const _wp = new THREE.Vector3(), _wd = new THREE.Vector3(), _wu = new THREE.Vector3();
   function makeWater(m) {
     if (m.userData.water) return; m.userData.water = true; waterMats.add(m);
-    m.metalness = 0; m.roughness = .05; m.envMapIntensity = 1.1; m.normalScale.set(.45, .45);
+    m.metalness = 0; m.roughness = .07; m.envMapIntensity = 1.25; m.normalScale.set(.8, .8);
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, reflU);
       sh.vertexShader = 'uniform mat4 reflMat;\nvarying vec4 vRefl;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvRefl = reflMat * modelMatrix * vec4( transformed, 1.0 );');
-      sh.fragmentShader = 'uniform sampler2D tRefl;\nuniform float reflOn;\nvarying vec4 vRefl;\n' + sh.fragmentShader.replace('#include <opaque_fragment>',
+      // two wave layers sliding across each other (small ripples over a long swell), so the surface never repeats visibly
+      const nm = THREE.ShaderChunk.normal_fragment_maps.replace('texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0',
+        '( texture2D( normalMap, vNormalMapUv + vec2( uT * .011, uT * .019 ) ).xyz + texture2D( normalMap, vNormalMapUv * .31 + vec2( -uT * .006, uT * .004 ) ).xyz ) - 1.0')
+        .replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * clamp( 1.0 - length( vViewPosition ) / 620.0, 0.1, 1.0 );');   // waves calm down with distance, so far water does not shimmer in a grid
+      sh.fragmentShader = 'uniform sampler2D tRefl;\nuniform float reflOn;\nuniform float uT;\nvarying vec4 vRefl;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', nm).replace('#include <opaque_fragment>',
         `{ vec2 ruv = vRefl.xy / vRefl.w + normal.xy * .045;
            vec3 rc = texture2D( tRefl, ruv ).rgb;
            float fr = pow( 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), 4.0 );
            outgoingLight = mix( outgoingLight, rc * .92 + outgoingLight * .08, reflOn * clamp( .28 + fr * .7, 0.0, .9 ) ); }
+         #if NUM_DIR_LIGHTS > 0
+         { vec3 wv = normalize( vViewPosition ), wl = directionalLights[ 0 ].direction;   // the sun's road of light on the water
+           float glit = pow( max( dot( reflect( -wl, normal ), wv ), 0.0 ), 26.0 ) + 3.0 * pow( max( dot( reflect( -wl, normal ), wv ), 0.0 ), 420.0 );
+           outgoingLight += directionalLights[ 0 ].color * glit * .06; }
+         #endif
          #include <opaque_fragment>`);
     };
     m.needsUpdate = true;
   }
   function renderMirror() {
     // only when some water is actually on screen in this level and the camera is not far above it
+    reflU.uT.value = performance.now() / 1000 % 4000;
     let any = false; for (const m of waterMats) if (m.userData.live) { any = true; break; }
     reflU.reflOn.value = any && Q >= 2 ? 1 : 0; if (!reflU.reflOn.value) return;
     cam.getWorldPosition(_wp); cam.getWorldDirection(_wd); _wu.set(0, 1, 0).applyQuaternion(cam.quaternion);
