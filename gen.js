@@ -8,6 +8,7 @@ import { hasVehicles, makeFleet } from './vehicles.js';
 import { hasLandmarks, placeLandmark } from './landmarks.js';
 import { hasTrain, makeTrain } from './train.js';
 import { plantTrees } from './life.js';
+import { RK, hasRoofKit } from './roofkit.js';
 
 export const THEMES = {
   downtown: { name: 'מרכז העסקים', styles: ['glass', 'dark', 'white', 'brick', 'beige'], h: [30, 210], amp: 38, halfW: 35, ground: 0x2c2a2a,
@@ -407,16 +408,29 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
 
   /* ---------- roofs: parapets, units, domes, crowns ---------- */
   const parapets = [], units = [], domes = [], crowns = [];
+  const kit = hasRoofKit() ? { AC: [], Tank: [], Mast: [], Stair: [], Dish: [], Solar: [], Vent: [], Helipad: [] } : null;   // detailed rooftop pieces from Blender; plain boxes until they are loaded
   if (!TH.noRoofs) for (const list of tiersAll) list.forEach((t, i) => {
     const w = t.x1 - t.x0, d = t.z1 - t.z0, cx = (t.x0 + t.x1) / 2, cz = (t.z0 + t.z1) / 2, up = list[i + 1];
     parapets.push([cx, t.y1 + .5, cz, w + .7, 1, d + .7]);
     if (TH.domes && !up && R() < .3) { const r = Math.min(w, d) * .32; domes.push([cx, t.y1 + 1, cz, r, R()]); solid('Dome', cx - r * .72, t.y1, cz - r * .72, cx + r * .72, t.y1 + 1 + r * .78, cz + r * .72, false); }
-    else { const n = Math.min(6, Math.max(1, (w * d / 200) | 0)); for (let j = 0; j < n; j++) { const x = t.x0 + 3 + R() * (w - 6), z = t.z0 + 3 + R() * (d - 6);
-      if (up && x > up.x0 - 2 && x < up.x1 + 2 && z > up.z0 - 2 && z < up.z1 + 2) continue; units.push([x, t.y1 + 1, z, 2 + R() * 2.5, 1.2 + R() * 1.4, 2 + R() * 3]); } }
+    else if (kit && !up && t.y1 > 95 && w > 17 && d > 17 && R() < .4) kit.Helipad.push([cx, t.y1 + .05, cz, 0]);
+    else { const n = Math.min(6, Math.max(1, (w * d / 200) | 0)), taken = [];
+      if (kit && !up && t.y1 > 45 && R() < .55) { kit.Mast.push([cx + (R() - .5) * (w - 8), t.y1, cz + (R() - .5) * (d - 8), (R() * 4) | 0]); }
+      for (let j = 0; j < n; j++) { const x = t.x0 + 3 + R() * (w - 6), z = t.z0 + 3 + R() * (d - 6);
+        if (up && x > up.x0 - 2 && x < up.x1 + 2 && z > up.z0 - 2 && z < up.z1 + 2) continue;
+        if (!kit) { units.push([x, t.y1 + 1, z, 2 + R() * 2.5, 1.2 + R() * 1.4, 2 + R() * 3]); continue; }
+        if (taken.some(q => Math.abs(q[0] - x) < 5 && Math.abs(q[1] - z) < 5)) continue; taken.push([x, z]);
+        const r = R(), big = w > 13 && d > 13, key = r < .34 ? 'AC' : r < .5 ? 'Vent' : r < .64 ? 'Stair' : r < .76 ? 'Tank' : r < .88 ? (big ? 'Solar' : 'AC') : 'Dish';
+        kit[key].push([x, t.y1, z, (R() * 4) | 0]); } }
     if (!up && t.y1 > 110 && (TH.crowns || R() < .5)) crowns.push([cx, t.y1 - 2.2, cz, w + .9, 1.4, d + .9, TH.crowns ? (R() < .5 ? [.4, 2.4, 3.2] : [3, .5, 2.2]) : [3, 2, 1.1]]);
   });
   instanced(new THREE.BoxGeometry(1, 1, 1), std(snow ? 0xf4f6f8 : TH.parapet, .6, .2), parapets, (a, d) => { d.position.set(a[0], a[1], a[2]); d.scale.set(a[3], a[4], a[5]); });
   instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), std(snow ? 0xe6eaee : 0x9da3a8, .5, .6), units, (a, d) => { d.position.set(a[0], a[1], a[2]); d.scale.set(a[3], a[4], a[5]); });
+  if (kit) for (const key in kit) { const list = kit[key]; if (!list.length || !RK[key]) continue;
+    for (const part of RK[key]) {   // the kit's geometry and materials are shared by every level, so they are not disposed with the level
+      const im = new THREE.InstancedMesh(part.geo, part.mat, list.length);
+      list.forEach((a, i) => { dmy.position.set(a[0], a[1], a[2]); dmy.rotation.set(0, a[3] * Math.PI / 2, 0); dmy.scale.set(1, 1, 1); dmy.updateMatrix(); im.setMatrixAt(i, dmy.matrix); });
+      im.castShadow = key !== 'Helipad'; im.receiveShadow = true; group.add(im); } }
   if (domes.length) {
     const dm = instanced(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: .3, metalness: .7 }), domes, (a, d) => { d.position.set(a[0], a[1], a[2]); d.scale.setScalar(a[3]); });
     domes.forEach((a, i) => dm.setColorAt(i, new THREE.Color(a[4] < .3 ? 0xd9a62a : a[4] < .6 ? 0x2b6fa8 : 0xf1ece2)));

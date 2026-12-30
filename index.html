@@ -445,6 +445,7 @@ button.rank{cursor:pointer;text-align:start}button.rank:active{transform:scale(.
 
 <script type="module">
 import {tr,LANG,LANGS,setLang,VOICE} from './i18n.js';
+import {initRoofKit} from './roofkit.js';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
@@ -512,7 +513,8 @@ let boxes=[];let plane,model,gear,engineL,fireS,PTS=[],GPTS=[],SEGS=[];
 let readyDone;const readyP=new Promise(r=>readyDone=r);   // resolves when the plane and the first city are in
 let extras=null;
 function loadExtras(){if(extras)return extras;
-  extras=Promise.all([load('landmarks_v1.glb.txt','d').catch(()=>null),load('carrier_v1.glb.txt','e').catch(()=>null),load('train_v1.glb.txt','f').catch(()=>null)]).then(([lg,kg,tg])=>{
+  extras=Promise.all([load('landmarks_v1.glb.txt','d').catch(()=>null),load('carrier_v1.glb.txt','e').catch(()=>null),load('train_v1.glb.txt','f').catch(()=>null),load('roofkit_v1.glb.txt','g').catch(()=>null)]).then(([lg,kg,tg,rg])=>{
+    if(rg)initRoofKit(rg.scene);
     if(tg)initTrain(tg.scene);
     if(lg)initLandmarks(lg.scene);
     if(kg){const c=kg.scene.getObjectByName('Carrier');if(c){c.name='LM_Carrier';initLandmarks(kg.scene);}}
