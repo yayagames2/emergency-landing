@@ -135,6 +135,25 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   const geo = {}; for (const s of TH.styles) geo[s] = { p: [], n: [], u: [] };
   const roof = { p: [], n: [], u: [] };
   const tiersAll = [];
+  // facade pieces from Blender for the wall that faces the avenue: balconies, entrance canopies, shop awnings, fins and ledges
+  const fk = hasRoofKit() && RK.Balcony ? { Balcony: [], Canopy: [], Fin: [], Ledge: [], Awning: [] } : null;
+  const HOMES = { pastel: 1, white: 1, beige: 1, brick: 1, sand: 1, stone: 1 };
+  const dress = (x0, z0, x1, z1, th, style) => {
+    const zm = (z0 + z1) / 2, c = center(zm), face = (x0 + x1) / 2 < c ? 1 : -1, wx = face > 0 ? x1 : x0, len = z1 - z0;
+    if (Math.abs(wx - c) > 120 || len < 9 || style === 'rock') return;
+    const fh = 32 / FACADE_FLOORS(style), nF = Math.floor(th / fh), q = face > 0 ? 1 : 3;
+    if (HOMES[style]) {
+      const every = R() < .5 ? 1 : 2, top = Math.min(nF, 14);
+      let i = 0; for (let z = z0 + 3; z <= z1 - 3; z += 5.2, i++) { if (i % every) continue;
+        for (let f = 1; f < top; f++) if (fk.Balcony.length < 2600) fk.Balcony.push([wx, f * fh, z, q]); }
+      if (len > 14 && R() < .7) fk.Canopy.push([wx, 0, zm, q]);
+      else for (let z = z0 + 3.5; z <= z1 - 3.5; z += 6) if (R() < .7) fk.Awning.push([wx, 0, z, q]);
+    } else {
+      for (let z = z0 + 2; z <= z1 - 2; z += 4) if (fk.Fin.length < 3000) fk.Fin.push([wx, 0, z, q, 1, th]);
+      for (let f = 4; f < nF; f += 4) fk.Ledge.push([wx, f * fh, zm, q, len + .6, 1]);
+      if (len > 12) fk.Canopy.push([wx, 0, zm, q]);
+    }
+  };
   const quad = (G, a, b, c, d, nrm, uv) => { // two triangles a b c, a c d
     for (const [v, t] of [[a, uv[0]], [b, uv[1]], [c, uv[2]], [a, uv[0]], [c, uv[2]], [d, uv[3]]]) { G.p.push(...v); G.n.push(...nrm); G.u.push(...t); }
   };
@@ -153,6 +172,7 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
     for (let t = 0; t < tiers; t++) {
       const th = t === tiers - 1 ? h - y : (h - y) * (.45 + R() * .25);
       boxFaces(G, x0, y, z0, x1, y + th, z1, du, dv);
+      if (fk && t === 0) dress(x0, z0, x1, z1, th, style);
       solid(name, x0, y, z0, x1, y + th, z1, inAvenue);
       list.push({ x0, x1, z0, z1, y1: y + th, style });
       y += th; const inset = 2.5 + R() * 3;
@@ -426,11 +446,12 @@ export function buildCity(themeKey, seed, renderer, opts = {}) {
   });
   instanced(new THREE.BoxGeometry(1, 1, 1), std(snow ? 0xf4f6f8 : TH.parapet, .6, .2), parapets, (a, d) => { d.position.set(a[0], a[1], a[2]); d.scale.set(a[3], a[4], a[5]); });
   instanced(new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), std(snow ? 0xe6eaee : 0x9da3a8, .5, .6), units, (a, d) => { d.position.set(a[0], a[1], a[2]); d.scale.set(a[3], a[4], a[5]); });
+  if (kit && fk) Object.assign(kit, fk);
   if (kit) for (const key in kit) { const list = kit[key]; if (!list.length || !RK[key]) continue;
     for (const part of RK[key]) {   // the kit's geometry and materials are shared by every level, so they are not disposed with the level
       const im = new THREE.InstancedMesh(part.geo, part.mat, list.length);
-      list.forEach((a, i) => { dmy.position.set(a[0], a[1], a[2]); dmy.rotation.set(0, a[3] * Math.PI / 2, 0); dmy.scale.set(1, 1, 1); dmy.updateMatrix(); im.setMatrixAt(i, dmy.matrix); });
-      im.castShadow = key !== 'Helipad'; im.receiveShadow = true; group.add(im); } }
+      list.forEach((a, i) => { dmy.position.set(a[0], a[1], a[2]); dmy.rotation.set(0, a[3] * Math.PI / 2, 0); dmy.scale.set(a[4] || 1, a[5] || 1, 1); dmy.updateMatrix(); im.setMatrixAt(i, dmy.matrix); });
+      im.castShadow = key !== 'Helipad' && key !== 'Balcony' && key !== 'Fin'; im.receiveShadow = true; group.add(im); } }
   if (domes.length) {
     const dm = instanced(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: .3, metalness: .7 }), domes, (a, d) => { d.position.set(a[0], a[1], a[2]); d.scale.setScalar(a[3]); });
     domes.forEach((a, i) => dm.setColorAt(i, new THREE.Color(a[4] < .3 ? 0xd9a62a : a[4] < .6 ? 0x2b6fa8 : 0xf1ece2)));

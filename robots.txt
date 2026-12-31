@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /en/
+Disallow: /info/
+
+Sitemap: https://emergency-landing.pages.dev/sitemap.xml
